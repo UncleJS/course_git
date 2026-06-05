@@ -1,0 +1,39 @@
+# ---- Environment files --------------------------------------------------------
+# Real env files never get committed; the placeholder template MUST be
+# committed so install.sh can bootstrap .env on a fresh clone.
+.env
+.env.*
+*.env
+!.env.example
+
+# ---- Credential-bearing files ------------------------------------------------
+# config files with users/passwords/tokens/keys must never be committed
+*credential*
+*credentials*
+*secret*
+*secrets*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ecdsa*
+id_ed25519*
+*.token
+.netrc
+.npmrc
+auth.json
+htpasswd
+*password*
+
+# ---- Editor / OS noise ---------------------------------------------------------
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# ---- Lab scratch material accidentally created inside the course folder --------
+git-course-labs/

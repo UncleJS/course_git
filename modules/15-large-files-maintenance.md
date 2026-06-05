@@ -1,0 +1,167 @@
+# Module 15 — Large Files & Repo Maintenance
+
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+
+[← Previous](14-submodules-monorepos.md) · [Course home](../README.md) · [Lab](15-large-files-maintenance-lab.md) · [Next →](16-signing-security.md)
+
+> **Level:** Advanced · **Theory time:** ~55 min · **Lab time:** ~60 min
+
+Module 01 promised that Git keeps every version of everything forever. For text, that promise is nearly free; for binaries, it is a debt that compounds: every clone of your repo carries every version of every PSD, MP4, and `.bin` anyone ever committed — *deleting the file doesn't help*. This module explains why, introduces **Git LFS** (the standard fix) on both GitHub and Forgejo, covers the history-surgery tool for when the damage is already done (`git filter-repo`), and finishes with repository maintenance: what `gc` actually does, `git maintenance`, and how to measure a repo's health.
+
+## Table of Contents
+
+- [Learning objectives](#learning-objectives)
+- [1. Why big binaries hurt](#1-why-big-binaries-hurt)
+- [2. Git LFS — pointers in history, content on demand](#2-git-lfs--pointers-in-history-content-on-demand)
+- [3. Diagnosing a bloated repo](#3-diagnosing-a-bloated-repo)
+- [4. History surgery — `lfs migrate` and `filter-repo`](#4-history-surgery--lfs-migrate-and-filter-repo)
+- [5. Maintenance — packfiles, `gc`, and `git maintenance`](#5-maintenance--packfiles-gc-and-git-maintenance)
+- [Summary](#summary)
+
+## Learning objectives
+
+After this module you can:
+
+1. Explain precisely why large binaries hurt Git (and why deletion doesn't undo it).
+2. Set up Git LFS, track patterns, and explain the pointer-file mechanism honestly — including its costs.
+3. Diagnose what's bloating a repository (`count-objects`, `rev-list --disk-usage`, biggest-blob hunting).
+4. Use `git lfs migrate` / `git filter-repo` to rewrite history safely, with the full coordination checklist.
+5. Run and schedule maintenance (`gc`, `git maintenance`) and explain packfiles' role.
+
+
+[↑ Table of Contents](#table-of-contents)
+
+---
+
+## 1. Why big binaries hurt
+
+Three compounding facts:
+
+1. **Snapshots keep every version.** A 50 MB asset edited 40 times ≈ 2 GB of object store. Git's delta compression (packfiles, §5) rescues *text* — but compiled/compressed binaries (images, video, archives) barely delta: most edits rewrite most bytes.
+2. **Clones fetch all of history.** Every CI job, every new teammate downloads all 40 versions — of a file whose old versions nobody will ever open.
+3. **Deleting the file changes nothing.** `git rm big.bin` removes it from *new* snapshots; the 40 old versions remain reachable from old commits, forever, in every clone. The only true removal is **history rewriting** (§4) — with all of Module 09's Golden-Rule consequences.
+
+The moral: large-binary decisions are *architecture*, made cheaply at the start (`.gitattributes`, day one) or expensively later (history surgery + team-wide coordination).
+
+
+[↑ Table of Contents](#table-of-contents)
+
+## 2. Git LFS — pointers in history, content on demand
+
+[Git LFS](https://git-lfs.com) (Large File Storage) restores Git's economics by changing *what gets stored in history*: tracked files are replaced — transparently, via Git's filter mechanism — by tiny **pointer files**, while the real content goes to a separate LFS store on the server. Checkout downloads only the versions you actually check out.
+
+```mermaid
+flowchart LR
+    W["working tree:<br/>design.psd (50 MB)"] -->|"git add (clean filter)"| H["history stores:<br/>pointer file (~130 bytes)<br/>oid sha256:abc… size 52428800"]
+    H -->|"git checkout (smudge filter)"| W
+    H -.->|"content by oid"| S[("LFS store<br/>on the forge")]
+```
+
+Setup (once per machine, then per repo):
+
+```bash
+git lfs install                      # wire the clean/smudge filters into your git config
+git lfs track "*.psd" "*.mp4"        # writes patterns into .gitattributes
+git add .gitattributes               # COMMIT THIS — it's how clones know
+git add design.psd && git commit -m "Add design (LFS)"
+```
+
+From then on it's just Git — `add`, `commit`, `push` as ever; LFS uploads content alongside the push. Inspection tools:
+
+```bash
+git lfs ls-files                     # what LFS manages at this commit
+git lfs status                       # LFS view of the index
+git cat-file -p HEAD:design.psd      # peek: history really contains a pointer text
+git lfs env                          # endpoints and config
+```
+
+Both platforms speak the protocol natively: GitHub with storage/bandwidth quotas (free tier ~1 GB storage / 1 GB/month bandwidth, then paid packs), **your Forgejo with no quota but your disk** — the lab stores LFS objects on the `course-git-forgejo-data` volume where you can literally look at them.
+
+Honest costs before you adopt LFS: it's an extra dependency for **every clone** (a teammate without `git-lfs` gets pointer files where assets should be); offline work is weaker (history holds pointers, not content — `git lfs fetch --all` to prefetch); and the LFS store is *outside* your Git object database (server backups must cover it explicitly). Rule of thumb: **source stays in Git; compiled artifacts go to releases/registries (Modules 08/13); big *source assets* (media, models, datasets that belong to the project) go to LFS — tracked by pattern from day one.**
+
+
+[↑ Table of Contents](#table-of-contents)
+
+## 3. Diagnosing a bloated repo
+
+Before treatment, measurement:
+
+```bash
+git count-objects -vH                          # object count + pack size, human units
+git rev-list --disk-usage --objects --all      # total bytes of reachable objects
+git rev-list --objects --all \
+  | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' \
+  | awk '/^blob/ {print $3, $4}' | sort -rn | head -10    # the 10 biggest blobs ever committed
+git log --oneline --follow -- path/to/biggest.bin          # who/when (then: why?)
+```
+
+That biggest-blobs pipeline is the workhorse: it surveys *all of history* (not the working tree — remember, deletion hides nothing) and names the files worth migrating or excising.
+
+
+[↑ Table of Contents](#table-of-contents)
+
+## 4. History surgery — `lfs migrate` and `filter-repo`
+
+When the damage is committed, two tools rewrite history at scale. ⚠️ Both are **mass rebases of everything**: every commit from the first touched one onward gets a new hash. Module 09's Golden Rule applies at maximum intensity.
+
+```bash
+# Move existing committed binaries into LFS, across all history:
+git lfs migrate import --include="*.psd,*.zip" --everything
+
+# Remove paths from history entirely (the leak/bloat scalpel; external tool, runs in a container per this course's host rules):
+git filter-repo --invert-paths --path secrets.env --path assets/old-videos/
+```
+
+(`filter-repo` is the maintained successor to `filter-branch` — Git's own docs warn away from the old tool. For "a secret landed in history", it's the second half of the response protocol; the first half is *rotate the secret* — Module 16.)
+
+**The coordination checklist** — the rewrite is the easy 10 %:
+
+1. Announce a freeze; merge or note all open PRs (their bases will die).
+2. Fresh clone, rewrite, verify (`git log`, sizes, spot-check files, biggest-blobs pipeline again).
+3. Force-push all branches and tags to a **new or emptied** remote; old PRs/refs on the forge may still pin old objects — on your own Forgejo you can wipe and re-push cleanly; on GitHub, support can run GC or you migrate to a fresh repo.
+4. **Every collaborator re-clones.** Not pulls — *re-clones*. Any old clone that pushes resurrects the old history.
+5. Rotate any secrets involved regardless (step 4 of *someone else's* clone is not under your control).
+
+
+[↑ Table of Contents](#table-of-contents)
+
+## 5. Maintenance — packfiles, `gc`, and `git maintenance`
+
+Normal operation leaves two kinds of slack: **loose objects** (every `add`/`commit` writes objects as individual files at first) and **unreachable objects** (orphans from rebases, resets, expired stashes). Maintenance consolidates:
+
+- **Packfiles** — `gc` repacks loose objects into a single `.pack` with **delta compression** (similar blobs stored as base + diffs — here, at storage level, deltas finally appear in Git; Module 17 dissects the format). Result: dramatically smaller and faster than thousands of loose files.
+- **Pruning** — unreachable objects older than the grace period (default two weeks — your reflog safety net, Module 04) are deleted.
+
+```bash
+git gc                       # routine: repack + prune expired
+git gc --aggressive          # rare: recompute deltas from scratch (slow; for after history surgery)
+git maintenance run          # modern entry point: incremental tasks
+git maintenance start        # ★ register scheduled background upkeep (hourly/daily) for this repo
+```
+
+`git maintenance start` is the modern answer for big working repos: scheduled incremental tasks (commit-graph updates, prefetch, loose-object batching) keep the repo permanently near-optimal so you never need a heroic `gc`. Forges run equivalent housekeeping server-side — Forgejo's admin dashboard exposes it per-repo and instance-wide (the lab pushes the button).
+
+💡 Related speed lever for huge histories: the **commit-graph** file (maintenance writes it) accelerates `log --graph`, `merge-base`, reachability — free performance, no behavior change.
+
+
+[↑ Table of Contents](#table-of-contents)
+
+## Summary
+
+- Binaries hurt because snapshots×clones×(no real deltas) compounds — and `git rm` doesn't touch history. Decide file policy on day one (`.gitattributes`).
+- LFS swaps history-stored content for pointer files; content lives server-side, downloaded per checkout. `lfs install` + `lfs track` + commit `.gitattributes`. Costs: a universal clone dependency, weaker offline, separate backup surface.
+- Diagnose with `count-objects -vH` and the biggest-blobs pipeline over `--all` history.
+- Repair with `lfs migrate import` / `filter-repo` — then the checklist: freeze, fresh-clone rewrite, force-push everything, **everyone re-clones**, rotate secrets.
+- `gc` repacks (delta compression) and prunes; `git maintenance start` keeps working repos healthy continuously; forges housekeep server-side.
+
+**Next:** the [Module 15 lab](15-large-files-maintenance-lab.md) — bloat a repo on purpose, measure it, adopt LFS on both forges (and inspect the pointer with your own eyes), then excise history and watch the bytes vanish. Then: cryptographic trust — signing.
+
+[← Previous](14-submodules-monorepos.md) · [Next module: Signing & Security →](16-signing-security.md)
+
+[↑ Table of Contents](#table-of-contents)
+
+---
+
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
+
+*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.

@@ -1,0 +1,28 @@
+# course-git-forgejo.container — the Forgejo git forge.
+#
+# TEMPLATE — installed (with @TOKENS@ substituted) by scripts/install.sh.
+#
+# All Forgejo configuration arrives via FORGEJO__section__KEY environment
+# variables from the repo-local .env — no bind-mounted app.ini, no bind
+# mounts at all. All state lives on the named volume course-git-forgejo-data.
+
+[Unit]
+Description=Forgejo git forge (course lab)
+
+[Container]
+ContainerName=course-git-forgejo
+Image=@FORGEJO_IMAGE@
+Pod=course-git-pod.pod
+EnvironmentFile=@ENV_FILE@
+Volume=course-git-forgejo-data:/data
+HealthCmd=curl -fsS http://localhost:3000/api/healthz
+HealthInterval=15s
+HealthRetries=5
+HealthStartPeriod=30s
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

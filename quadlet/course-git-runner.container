@@ -1,0 +1,32 @@
+# course-git-runner.container — Forgejo Actions runner (Module 13, opt-in).
+#
+# TEMPLATE — installed (with @TOKENS@ substituted) by scripts/install.sh
+# when called with --with-runner (or by a later install run).
+#
+# The runner is NOT wanted by the pod unit: it only starts when you start it
+# explicitly, because it must first be registered against your forge
+# (Module 13 lab walks through `forgejo-runner register`).
+#
+# Executor: the course registers the runner with a `local:host` label so jobs
+# run with the runner container's own shell — no nested containers, which
+# keeps the rootless setup simple.
+
+[Unit]
+Description=Forgejo Actions runner (course lab, opt-in)
+Requires=course-git-forgejo.service
+After=course-git-forgejo.service
+
+[Container]
+ContainerName=course-git-runner
+Image=@RUNNER_IMAGE@
+Pod=course-git-pod.pod
+EnvironmentFile=@ENV_FILE@
+Volume=course-git-runner-data:/data
+WorkingDir=/data
+Exec=sh -c 'while [ ! -f /data/.runner ]; do echo "waiting for registration (see Module 13 lab)"; sleep 10; done; exec forgejo-runner daemon'
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
