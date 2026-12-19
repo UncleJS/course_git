@@ -1,6 +1,6 @@
 # Lab 08 — Tags & Releases
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](08-tags-releases.md) · [Course home](../README.md) · [Next module →](09-rewriting-history.md)
 
@@ -23,7 +23,7 @@
 - Labs 00–07 done.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -43,7 +43,7 @@ git add . && git commit -m "Add completion message"
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Tag types, felt
 
@@ -73,7 +73,7 @@ git add . && git commit -m "Add completion message"
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — The push gotcha
 
@@ -89,9 +89,10 @@ git add . && git commit -m "Add completion message"
 
    ```bash
    git push github v1.0.0 v0.9.0          # explicit list
-   git push forgejo --follow-tags          # annotated-and-reachable (note: skips 'checkpoint' — lightweight!)
-   git push forgejo v0.9.0                 # … --follow-tags only sends tags on pushed commits; be explicit when in doubt
+   git push forgejo main --follow-tags     # annotated tags reachable from the pushed branch
    ```
+
+   `--follow-tags` pushes the branch (here already up to date) plus every **annotated** tag that points into its history — so both `v1.0.0` and `v0.9.0` arrive on Forgejo, but the lightweight `checkpoint` does not. Check the Tags page on both forges: identical, and neither has `checkpoint`.
 
 3. Set the forget-proof config:
 
@@ -100,7 +101,7 @@ git add . && git commit -m "Add completion message"
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — SemVer in motion
 
@@ -132,39 +133,45 @@ git add . && git commit -m "Add completion message"
    git describe --tags               # v1.1.1 — exactly on a release
    git commit --allow-empty -m "Post-release work"
    git describe --tags               # v1.1.1-1-g<hash> — 1 commit past v1.1.1
-   git describe --tags --dirty       # add an uncommitted change to see "-dirty"
+   echo "# local tweak" >> tool.sh   # an uncommitted change...
+   git describe --tags --dirty       # v1.1.1-1-g<hash>-dirty
+   git restore tool.sh               # ...undone again
    ```
 
+   (Plain `git describe` without `--tags` would give the same answers here, because every release tag in this lab is annotated; it ignores lightweight tags such as `checkpoint`.)
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Track A: a GitHub Release
 
 1. Repo → **Releases → Draft a new release** → choose existing tag `v1.1.0`.
 2. Title `v1.1.0 — stdin support`; click **Generate release notes** (GitHub drafts from commit/PR history); edit to taste.
-3. Build and attach an artifact:
+3. Build and attach an artifact. Build it **from the tag**, not from whatever is in your working tree (which is already past v1.1.0), and write the files **outside the repo** so they never show up as untracked files or get committed by accident:
 
    ```bash
-   tar czf tool-1.1.0.tar.gz tool.sh
-   sha256sum tool-1.1.0.tar.gz > SHA256SUMS
+   git archive --format=tar.gz --prefix=tool-1.1.0/ -o ../tool-1.1.0.tar.gz v1.1.0
+   (cd .. && sha256sum tool-1.1.0.tar.gz > SHA256SUMS)
+   tar tzf ../tool-1.1.0.tar.gz      # exactly the tagged tree
+   git status                        # still clean
    ```
 
-   Drag both files into the release assets. Publish.
+   Drag both files (`~/git-course-labs/tool-1.1.0.tar.gz` and `~/git-course-labs/SHA256SUMS`) into the release assets. Publish.
 4. Note what GitHub added automatically: source code (zip / tar.gz) archives for the tag. Download one and check it contains exactly the tagged tree.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — Track B: a Forgejo Release
 
 1. http://localhost:1920/coursemaster/release-lab → **Releases → New Release**.
 2. Tag: pick existing `v1.1.1`; title `v1.1.1 — empty-input fix`; write Markdown notes (Forgejo renders them identically).
-3. Attach the same `tool-1.1.0.tar.gz` + `SHA256SUMS` (pretend they're rebuilt; in Module 13 CI will *actually* rebuild per tag).
-4. Publish, then also mark `v0.9.0` as a **pre-release** in a second release — see how Forgejo badges it.
+3. Attach the same `~/git-course-labs/tool-1.1.0.tar.gz` + `SHA256SUMS` (pretend they're rebuilt; in Module 13 CI will *actually* rebuild per tag).
+4. Publish, then create a second release for `v0.9.0` and tick the **pre-release** checkbox — Forgejo doesn't infer it from the tag name. See how it badges the release.
 5. Compare the two platforms' Releases pages side by side: same concept, same tag-anchoring, different chrome. The *tags* would survive a forge migration; the release pages would not (remember the Lab 01 mirror).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 7 — Tag hygiene
 
@@ -177,7 +184,7 @@ git tag
 ⚠️ You deleted a *lightweight, private* tag — fine. Re-read the theory's warning before ever deleting a *published release* tag: users who fetched it keep the old one, and "two v1.0.0s" is a support nightmare. Fix forward with a new PATCH release instead.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -202,10 +209,8 @@ git tag
 
 [← Theory](08-tags-releases.md) · [Next module: Rewriting History →](09-rewriting-history.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

@@ -1,6 +1,6 @@
 # Module 17 — Git Internals + Capstone
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](16-signing-security.md) · [Course home](../README.md) · [Lab](17-git-internals-capstone-lab.md)
 
@@ -32,7 +32,7 @@ After this module you can:
 6. (Capstone) operate the full course toolkit end to end on both platforms.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -69,7 +69,7 @@ Read the diagram closely — three deep truths are drawn in it:
 And the keystone you've been promised since Module 02: a commit's hash covers its tree and its parents — whose hashes cover *their* trees and parents — so **one hash authenticates an entire history**. Hash-chaining is why rewrites cascade (Module 09), why signatures on one commit protect everything beneath it (Module 16), and why the mirror in Lab 01 could be trusted byte-for-byte.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Plumbing — driving the database directly
 
@@ -102,10 +102,10 @@ git commit-tree <tree-oid> -p <parent-oid> -m "msg"   # wrap it in a commit
 git update-ref refs/heads/main <commit-oid>   # move the branch — by hand
 ```
 
-That five-line sequence **is** `git add` + `git commit`. There is no other machinery. Porcelain is convenience over exactly this.
+That five-line sequence **is** `git add` + `git commit`. (The one difference: `git add` hashes a file from your working tree, `git hash-object -w <file>`, where the demo pipes text in with `--stdin`.) There is no other machinery. Porcelain is convenience over exactly this.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. A guided tour of `.git/`
 
@@ -132,22 +132,22 @@ Connections worth pausing on:
 
 - **The index is a flat list, not a mini-filesystem** — `git ls-files -s` shows it raw. "Staging a file" = writing its blob and updating this list (which is why `add` already creates objects — Lab 11's `fsck` exhumed one).
 - **Refs are the entire "branch" feature.** `refs/heads/*`, `refs/tags/*`, `refs/remotes/*` — same 41-byte mechanism, different namespaces and update rules. `packed-refs` is just the bulk-storage variant.
-- **Packfiles** store objects as **deltas against similar objects** with an `.idx` for random access — the one place deltas exist in Git (storage optimization), reconciling Module 01's "snapshots, not deltas" with on-disk reality. `git verify-pack -v` (lab) shows the delta chains explicitly.
+- **Packfiles** store objects as **deltas against similar objects** with an `.idx` for random access — the one place deltas exist in Git: inside packfiles, both on disk and in the packs that push and fetch send over the network. Loose objects are always whole. That reconciles Module 01's "snapshots, not deltas" (the data model) with how the bytes are actually stored. `git verify-pack -v` (lab) shows the delta chains explicitly.
 - The **reflog** (`logs/`) is literally a text journal per ref — open it in an editor and Module 04's safety net demystifies completely.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Transfer, briefly: what push and fetch really move
 
 With the object model in hand, network operations decode themselves: push and fetch are **set-reconciliation over object graphs**. The two ends compare refs ("my `main` is at X; yours is at Y"), compute which objects one side lacks (the reachability walk), and ship exactly those as a packfile; then refs update. Everything you learned in Module 06 — fast-forward rules, rejected pushes, `--force-with-lease` — is policy about *when a ref may move*; the object transfer itself is mechanical and identical on GitHub, Forgejo, or a USB stick (`git bundle`, for the curious).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Worktrees — one repo, many checkouts
 
-The classic bind: mid-feature with a dirty tree, an urgent fix needed on `main` *now*. Stash (Module 04) works; **worktrees** are cleaner — additional working trees backed by the *same* repository:
+The classic bind: you're on a feature branch with a dirty tree, and an urgent fix is needed on `main` *now*. Stash (Module 04) works; **worktrees** are cleaner — additional working trees backed by the *same* repository:
 
 ```bash
 git worktree add ../hotfix-wt main      # second checkout, sharing .git
@@ -156,29 +156,46 @@ cd - && git worktree remove ../hotfix-wt
 git worktree list
 ```
 
+This assumes `main` isn't checked out anywhere else: run from your feature branch, it works; if your main working tree *is* on `main`, `worktree add` refuses (`'main' is already used by worktree at …`). Create a branch for the fix instead: `git worktree add -b hotfix ../hotfix-wt main`.
+
 One object database, one set of refs, several independent working trees + indexes (each on a *different* branch — Git enforces that). No stash juggling, no second clone eating disk, instant context switches. Long-running builds, side-by-side version comparison, reviewing a PR while your own work stays open — worktrees are the answer. (Mechanism, if you peek: the linked worktree's `.git` is a *file* pointing back into the main repo's `.git/worktrees/<name>/`.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. `.gitattributes` — the per-path rulebook
 
 You met it as LFS's home (Module 15); it's the general mechanism for *per-path* behaviors, committed and shared like `.gitignore`:
 
 ```gitattributes
-*.sh    text eol=lf            # normalize line endings (the cross-platform CRLF peace treaty)
-*.png   binary                 # never diff/merge as text
-*.psd   filter=lfs diff=lfs merge=lfs -text   # Module 15
-*.md    diff=markdown          # smarter hunk headers per language driver
-package-lock.json -diff        # don't clutter reviews with lockfile diffs
-docs/internal/ export-ignore   # excluded from `git archive` tarballs
-*.sql   merge=ours             # custom merge driver per path (define in config)
+# normalize line endings (the cross-platform CRLF peace treaty)
+*.sh    text eol=lf
+
+# never diff/merge as text
+*.png   binary
+
+# Module 15
+*.psd   filter=lfs diff=lfs merge=lfs -text
+
+# smarter hunk headers per language driver
+*.md    diff=markdown
+
+# don't clutter reviews with lockfile diffs
+package-lock.json -diff
+
+# excluded from `git archive` tarballs
+docs/internal/ export-ignore
+
+# custom merge driver per path (define in config)
+*.sql   merge=ours
 ```
+
+Comments in `.gitattributes` must be on their own line: Git reads `# …` after a rule as more attribute names and warns `is not a valid attribute name`, so each comment above sits above its rule.
 
 Highest-leverage uses: **line-ending normalization** (`text eol=`— ends the CRLF wars), **binary marking** (prevents "merged" corrupted images), **diff drivers** (better hunks for your language), and `export-ignore` (release archives without internal files — pairs with Module 08).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 7. Capstone — the course, end to end
 
@@ -188,7 +205,7 @@ The [capstone lab](17-git-internals-capstone-lab.md) has two acts:
 2. **Act II — The full workflow, solo:** a mini-project taken from `init` to a signed, CI-verified, released `v1.0.0` on **both** platforms — exercising branching, PRs with review, protection, hooks, signing, and release automation. A checklist, not a script: by now you don't need the commands spelled out.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -202,10 +219,8 @@ The [capstone lab](17-git-internals-capstone-lab.md) has two acts:
 
 [← Previous](16-signing-security.md) · [Course home](../README.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

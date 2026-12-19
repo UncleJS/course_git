@@ -1,6 +1,6 @@
 # Module 04 — Undoing Things
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](03-inspecting-history.md) · [Course home](../README.md) · [Lab](04-undoing-things-lab.md) · [Next →](05-branching-merging.md)
 
@@ -14,6 +14,8 @@ The promise of version control is *fearlessness* — and this module is where th
 - [1. A map of mistakes](#1-a-map-of-mistakes)
 - [2. `git restore` — surgical, file-scoped undo](#2-git-restore--surgical-file-scoped-undo)
 - [3. `git reset` — moving the branch itself](#3-git-reset--moving-the-branch-itself)
+  - [Fixing the last commit — `git commit --amend`](#fixing-the-last-commit--git-commit---amend)
+  - [The golden rule of reset](#the-golden-rule-of-reset)
 - [4. `git revert` — undo as a new commit](#4-git-revert--undo-as-a-new-commit)
 - [5. `git stash` — the pause button](#5-git-stash--the-pause-button)
 - [6. `git reflog` — the safety net](#6-git-reflog--the-safety-net)
@@ -33,7 +35,7 @@ After this module you can:
 6. Know the short list of operations that can permanently destroy work.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -46,7 +48,7 @@ Every undo scenario is "some tree has content I don't want". Match the mistake t
 | Bad *unstaged* edit in a file | `git restore <file>` | ⚠️ yes — the edit (it was never recorded) |
 | Staged something prematurely | `git restore --staged <file>` | no — edit stays in working tree |
 | Need an old version of one file | `git restore --source <rev> <file>` | overwrites working copy |
-| Last commit has wrong message/content | `git commit --amend` (Module 09) | rewrites it — fine while unpushed |
+| Last commit has wrong message/content | `git commit --amend` (§3 below; more in Module 09) | replaces it — fine while unpushed |
 | Last N commits shouldn't exist (unpushed) | `git reset` | depends on mode — see below |
 | A *pushed* commit was wrong | `git revert` | no — adds an inverse commit |
 | Interrupted mid-task | `git stash` | no — shelves it |
@@ -54,7 +56,7 @@ Every undo scenario is "some tree has content I don't want". Match the mistake t
 | Untracked junk everywhere | `git clean` | ⚠️ yes — untracked files |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. `git restore` — surgical, file-scoped undo
 
@@ -72,7 +74,7 @@ In three-trees terms: `restore` copies content *backwards* — from index to wor
 ⚠️ Plain `git restore <file>` is one of the few genuinely destructive commands: the unstaged edits it discards were never recorded anywhere, so nothing can bring them back. Run `git diff` first; make "look, then leap" a reflex.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. `git reset` — moving the branch itself
 
@@ -107,12 +109,24 @@ Two critical clarifications about `--hard`:
 
 > 💡 `git reset <rev> -- <path>` (a path-limited reset) doesn't move the branch at all — it copies that path from `<rev>` into the index only. It's the old-style spelling of `git restore --staged --source <rev> <path>`.
 
+### Fixing the last commit — `git commit --amend`
+
+The most common "bad commit" is the one you made thirty seconds ago: a typo in the message, or a file you forgot to stage. `--amend` replaces the last commit with a corrected one:
+
+```bash
+git commit --amend -m "Fix login redirect"     # new message, same content
+git add forgotten.txt
+git commit --amend --no-edit                    # add the staged file, keep the message
+```
+
+Amending does not edit the old commit — commits are immutable. It builds a **new** commit (new hash) from the current index and moves the branch to it; the old one stays reachable through the reflog (§6). That makes it a small history rewrite, so the same rule as `reset` applies: **amend only commits you have not pushed.** Module 09 covers rewriting older commits.
+
 ### The golden rule of reset
 
 **Never `reset` commits you have pushed and others may have based work on.** Resetting moves your branch backwards; the next push gets rejected, and force-pushing rewrites history under your collaborators' feet (the full etiquette is Module 09). For anything already shared, use the tool built for that:
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. `git revert` — undo as a new commit
 
@@ -140,7 +154,7 @@ Decision rule, worth memorizing:
 > **Not yet pushed → reset (or amend). Pushed → revert.**
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. `git stash` — the pause button
 
@@ -163,12 +177,14 @@ The toolbox:
 | `git stash apply stash@{1}` | re-apply but keep it on the stack |
 | `git stash pop` | apply + drop (only drops if it applied cleanly) |
 | `git stash branch <name>` | new branch from where you stashed, apply there — the escape hatch when the stash no longer applies cleanly |
-| `git stash drop stash@{0}` / `clear` | ⚠️ discard one / all |
+| `git stash drop stash@{0}` / `clear` | ⚠️ discard one / all (see below for recovery) |
 
 Stashes are real commit objects under the hood, but they're *not on any branch* and not pushed — a stash is a sticky note, not storage. Anything alive for more than a day deserves a real branch (Module 05 makes those cheap).
 
+Because a stash is a commit, a dropped stash is usually recoverable until garbage collection prunes it. `git stash drop` prints the hash it dropped — `Dropped stash@{0} (3c1f…)` — so `git stash apply 3c1f…` brings it back. If that output scrolled away, `git fsck --unreachable | grep commit` lists candidate commits; inspect them with `git show <hash>`.
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. `git reflog` — the safety net
 
@@ -194,10 +210,10 @@ git branch rescued 9c4d7b0        # park a branch on it, inspect at leisure
 
 The reflog records commits, resets, checkouts, merges, rebases — every HEAD movement — for (by default) at least 30–90 days. Limits worth knowing: it is **strictly local** (never pushed; a fresh clone has none of your reflog) and it can't recover what was never committed.
 
-For truly exotic situations, `git fsck --lost-found` scans the object database for unreachable commits even the reflog forgot (Module 11).
+For truly exotic situations, `git fsck --lost-found` (which implies `--no-reflogs`) scans the object database for commits that nothing — not even the reflog — points at (Module 11).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 7. `git clean` — removing untracked files
 
@@ -212,7 +228,7 @@ git clean -fdx     # ⚠️⚠️ ALSO delete ignored files (build caches, .env!
 `clean` deletes untracked files — exactly the files Git has no copy of. It refuses to run without `-f` (or `-n`) for that reason. The discipline: **never `-f` without `-n` first**, and think twice about `-x` (it will take your `.env`).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 8. Choosing the right undo — the flowchart
 
@@ -231,17 +247,18 @@ And the complete list of ways to *permanently* lose work with Git — notice how
 
 1. `git restore` / `reset --hard` / `checkout` over **uncommitted** changes.
 2. `git clean -f` on untracked files (worse with `-x`).
-3. `git stash drop`/`clear` on a stash you needed.
+3. `git stash drop`/`clear` on a stash you needed — recoverable at first (§5), but lost for good once garbage collection prunes the unreachable commit.
 4. Deleting the repository directory itself with no remote pushed.
 
 Everything committed and everything pushed is, for practical purposes, indestructible. Commit early, commit often, push regularly — and Git becomes the safest place your work has ever lived.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
 - `restore` = file-scoped: discard edits (`<file>`), unstage (`--staged`), resurrect old versions (`--source <rev>`).
+- `commit --amend` replaces the last commit (new hash) — unpushed commits only.
 - `reset` = branch-scoped: `--soft` (keep staged) / `--mixed` (keep unstaged) / `--hard` (⚠️ discard). Reflog can undo the branch move; nothing can undo wiped *uncommitted* edits.
 - **Unpushed → reset; pushed → revert.** Revert adds an inverse commit and never rewrites shared history.
 - Stash shelves WIP (always `-m`); `stash branch` rescues stale stashes; stashes are sticky notes, not storage.
@@ -252,10 +269,8 @@ Everything committed and everything pushed is, for practical purposes, indestruc
 
 [← Previous](03-inspecting-history.md) · [Next module: Branching & Merging →](05-branching-merging.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

@@ -1,6 +1,6 @@
 # Lab 02 — Git Fundamentals
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](02-git-fundamentals.md) · [Course home](../README.md) · [Next module →](03-inspecting-history.md)
 
@@ -20,7 +20,7 @@
 - Labs 00–01 done. Forgejo running (`./scripts/start.sh` if not).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -52,7 +52,7 @@ Convert Lab 01's copy-and-rename mess into a proper repo.
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — The three trees, felt in the hands
 
@@ -110,7 +110,7 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — .gitignore and the accidental secret
 
@@ -128,20 +128,31 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
    git add .env && git commit -m "Add environment config"   # oops!
    ```
 
-3. Rescue: untrack it (keeping your local copy), then ignore both:
+3. Write the ignore rules first, and watch them *not* help with `.env`:
+
+   ```bash
+   printf '.env\nbuild/\n' > .gitignore
+   echo "API_KEY=rotated456" > .env
+   git status --short              # ' M .env' — still tracked, the rule is ignored for it
+   git ls-files                    # .env is still in the index
+   git check-ignore -v .env build/out.bin   # only build/out.bin is reported: tracked files are exempt
+   ```
+
+   `build/` vanished from `git status` at once (it was untracked), but `.env` still shows as modified: an ignore rule never applies to a file that is already tracked.
+
+4. Rescue: untrack `.env` (keeping your local copy) and commit together with the ignore rules:
 
    ```bash
    git rm --cached .env
-   printf '.env\nbuild/\n' > .gitignore
    git add .gitignore
    git commit -m "Stop tracking .env; ignore secrets and build output"
    git status                      # clean — .env still on disk, now invisible
-   git check-ignore -v .env build/out.bin
+   git check-ignore -v .env build/out.bin   # now both are reported
    ```
 
    ⚠️ Understand what you did and did not fix: the *current* state no longer tracks `.env`, but the secret **still exists in the earlier commit** (`git show HEAD~1:.env` proves it). On a private practice repo that's fine; for a real leak the key must be rotated and history rewritten — Module 16 covers the full protocol. Remember this moment.
 
-4. Practice rename/remove as recorded changes:
+5. Practice rename/remove as recorded changes:
 
    ```bash
    git mv story.txt chapter1.txt
@@ -150,7 +161,7 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Publish to both platforms
 
@@ -172,10 +183,10 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
 
    Browse the same commits on your forge. Check the commit IDs against GitHub's — **identical hashes**, because a commit's ID is a pure function of its content, metadata, and parents. No platform involved.
 
-3. Confirm `.env` was never pushed anywhere: on both platforms, view the file list at the latest commit — `.gitignore` is there, `.env` is not. (And on both, the *historical* commit still shows it. Lesson locked in.)
+3. Check what you actually published: on both platforms, view the file list at the latest commit — `.gitignore` is there, `.env` is not. Now open the "Add environment config" commit: `.env` **is** there, secret and all. Pushing a branch pushes its whole history, so the secret *was* pushed to both platforms. Lesson locked in.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -183,7 +194,7 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
 
 1. A file shows up under both "Changes to be committed" and "Changes not staged for commit". What happened?
 2. What exactly does `git commit` snapshot — the working tree or the index? Cite something from Part 2 as evidence.
-3. After adding `.env` to `.gitignore`, why did `git status` still show it as tracked until `git rm --cached`?
+3. In Part 3 step 3, after adding `.env` to `.gitignore`, why did `git status` still show it as modified until `git rm --cached`?
 4. Why were the commit hashes identical on GitHub and Forgejo?
 5. When would you reach for `git add -p`?
 
@@ -200,10 +211,8 @@ This sequence is the heart of the lab. Predict each `status` output **before** r
 
 [← Theory](02-git-fundamentals.md) · [Next module: Inspecting History →](03-inspecting-history.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

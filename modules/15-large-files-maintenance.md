@@ -1,12 +1,12 @@
 # Module 15 — Large Files & Repo Maintenance
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](14-submodules-monorepos.md) · [Course home](../README.md) · [Lab](15-large-files-maintenance-lab.md) · [Next →](16-signing-security.md)
 
 > **Level:** Advanced · **Theory time:** ~55 min · **Lab time:** ~60 min
 
-Module 01 promised that Git keeps every version of everything forever. For text, that promise is nearly free; for binaries, it is a debt that compounds: every clone of your repo carries every version of every PSD, MP4, and `.bin` anyone ever committed — *deleting the file doesn't help*. This module explains why, introduces **Git LFS** (the standard fix) on both GitHub and Forgejo, covers the history-surgery tool for when the damage is already done (`git filter-repo`), and finishes with repository maintenance: what `gc` actually does, `git maintenance`, and how to measure a repo's health.
+Module 01 promised that Git keeps every version of everything forever. For text, that promise is nearly free; for binaries, it is a debt that compounds: every clone of your repo carries every version of every PSD, MP4, and `.bin` anyone ever committed — *deleting the file doesn't help*. This module explains why, introduces **Git LFS** (the standard fix) on both GitHub and Forgejo, covers history surgery for when the damage is already done (`git lfs migrate`, plus awareness of `git filter-repo`), and finishes with repository maintenance: what `gc` actually does, `git maintenance`, and how to measure a repo's health.
 
 ## Table of Contents
 
@@ -25,11 +25,11 @@ After this module you can:
 1. Explain precisely why large binaries hurt Git (and why deletion doesn't undo it).
 2. Set up Git LFS, track patterns, and explain the pointer-file mechanism honestly — including its costs.
 3. Diagnose what's bloating a repository (`count-objects`, `rev-list --disk-usage`, biggest-blob hunting).
-4. Use `git lfs migrate` / `git filter-repo` to rewrite history safely, with the full coordination checklist.
+4. Use `git lfs migrate` to rewrite history safely (and know when `git filter-repo` is the right tool), with the full coordination checklist.
 5. Run and schedule maintenance (`gc`, `git maintenance`) and explain packfiles' role.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -44,7 +44,7 @@ Three compounding facts:
 The moral: large-binary decisions are *architecture*, made cheaply at the start (`.gitattributes`, day one) or expensively later (history surgery + team-wide coordination).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Git LFS — pointers in history, content on demand
 
@@ -75,12 +75,12 @@ git cat-file -p HEAD:design.psd      # peek: history really contains a pointer t
 git lfs env                          # endpoints and config
 ```
 
-Both platforms speak the protocol natively: GitHub with storage/bandwidth quotas (free tier ~1 GB storage / 1 GB/month bandwidth, then paid packs), **your Forgejo with no quota but your disk** — the lab stores LFS objects on the `course-git-forgejo-data` volume where you can literally look at them.
+Both platforms speak the protocol natively. GitHub meters LFS storage and bandwidth per account; the free allowance and paid tiers change over time, so check [GitHub's LFS billing docs](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-git-large-file-storage/about-billing-for-git-large-file-storage) rather than trusting a number in a course. **Your Forgejo** has no quota unless an admin turns on its optional quota feature; by default the limit is your disk. The lab forge has its LFS server enabled and stores LFS objects on the `course-git-forgejo-data` volume, where you can look at them directly.
 
 Honest costs before you adopt LFS: it's an extra dependency for **every clone** (a teammate without `git-lfs` gets pointer files where assets should be); offline work is weaker (history holds pointers, not content — `git lfs fetch --all` to prefetch); and the LFS store is *outside* your Git object database (server backups must cover it explicitly). Rule of thumb: **source stays in Git; compiled artifacts go to releases/registries (Modules 08/13); big *source assets* (media, models, datasets that belong to the project) go to LFS — tracked by pattern from day one.**
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Diagnosing a bloated repo
 
@@ -98,7 +98,7 @@ git log --oneline --follow -- path/to/biggest.bin          # who/when (then: why
 That biggest-blobs pipeline is the workhorse: it surveys *all of history* (not the working tree — remember, deletion hides nothing) and names the files worth migrating or excising.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. History surgery — `lfs migrate` and `filter-repo`
 
@@ -108,11 +108,17 @@ When the damage is committed, two tools rewrite history at scale. ⚠️ Both ar
 # Move existing committed binaries into LFS, across all history:
 git lfs migrate import --include="*.psd,*.zip" --everything
 
-# Remove paths from history entirely (the leak/bloat scalpel; external tool, runs in a container per this course's host rules):
+# Remove paths from history entirely (the leak/bloat scalpel; external tool):
 git filter-repo --invert-paths --path secrets.env --path assets/old-videos/
 ```
 
-(`filter-repo` is the maintained successor to `filter-branch` — Git's own docs warn away from the old tool. For "a secret landed in history", it's the second half of the response protocol; the first half is *rotate the secret* — Module 16.)
+**`filter-repo` is awareness-only in this course**: the lab does not run it, because it is a separate tool (not part of Git or Git LFS) that the course does not require. If you need it for real, know three things first:
+
+- It is the maintained successor to `filter-branch`; Git's own docs warn you away from the old tool.
+- It refuses to run unless the repo is a **fresh clone** (a safety check against destroying your only copy). `--force` overrides that check; use it only on a throwaway copy.
+- It **removes the `origin` remote** when it finishes, so you cannot push the rewritten history to the old place by accident. You add the remote back on purpose (step 3 of the checklist).
+
+For "a secret landed in history", rewriting is the second half of the response; the first half is *rotate the secret* (Module 16).
 
 **The coordination checklist** — the rewrite is the easy 10 %:
 
@@ -123,7 +129,7 @@ git filter-repo --invert-paths --path secrets.env --path assets/old-videos/
 5. Rotate any secrets involved regardless (step 4 of *someone else's* clone is not under your control).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Maintenance — packfiles, `gc`, and `git maintenance`
 
@@ -137,31 +143,33 @@ git gc                       # routine: repack + prune expired
 git gc --aggressive          # rare: recompute deltas from scratch (slow; for after history surgery)
 git maintenance run          # modern entry point: incremental tasks
 git maintenance start        # ★ register scheduled background upkeep (hourly/daily) for this repo
+git maintenance unregister   # stop scheduling upkeep for this repo
+git maintenance stop         # remove the scheduler entries entirely (all repos)
 ```
 
-`git maintenance start` is the modern answer for big working repos: scheduled incremental tasks (commit-graph updates, prefetch, loose-object batching) keep the repo permanently near-optimal so you never need a heroic `gc`. Forges run equivalent housekeeping server-side — Forgejo's admin dashboard exposes it per-repo and instance-wide (the lab pushes the button).
+`git maintenance start` is the modern answer for big working repos: scheduled incremental tasks (commit-graph updates, prefetch, loose-object batching) keep the repo permanently near-optimal so you never need a heroic `gc`. Forges run equivalent housekeeping server-side. Forgejo's admin area exposes it instance-wide under **Site Administration → Dashboard → Maintenance operations** (the lab pushes the button).
+
+⚠️ **`git maintenance start` changes your machine, not only the repo.** On Linux with systemd it writes systemd **user** timer and service units (under `~/.config/systemd/user/`) and enables them, and it adds the repo path to `maintenance.repo` in your **global** Git config (`~/.gitconfig`). These outlive the repo: deleting the folder does not remove them. Clean up with `git maintenance unregister` inside the repo (removes it from the global list), and `git maintenance stop` once no repo needs scheduled upkeep (removes the timers). Check what is registered with `git config --global --get-all maintenance.repo`.
 
 💡 Related speed lever for huge histories: the **commit-graph** file (maintenance writes it) accelerates `log --graph`, `merge-base`, reachability — free performance, no behavior change.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
 - Binaries hurt because snapshots×clones×(no real deltas) compounds — and `git rm` doesn't touch history. Decide file policy on day one (`.gitattributes`).
 - LFS swaps history-stored content for pointer files; content lives server-side, downloaded per checkout. `lfs install` + `lfs track` + commit `.gitattributes`. Costs: a universal clone dependency, weaker offline, separate backup surface.
 - Diagnose with `count-objects -vH` and the biggest-blobs pipeline over `--all` history.
-- Repair with `lfs migrate import` / `filter-repo` — then the checklist: freeze, fresh-clone rewrite, force-push everything, **everyone re-clones**, rotate secrets.
-- `gc` repacks (delta compression) and prunes; `git maintenance start` keeps working repos healthy continuously; forges housekeep server-side.
+- Repair with `lfs migrate import` (or, outside this course, `filter-repo`) — then the checklist: freeze, fresh-clone rewrite, force-push everything, **everyone re-clones**, rotate secrets.
+- `gc` repacks (delta compression) and prunes; `git maintenance start` keeps working repos healthy continuously, but installs user timers and global config, so `unregister`/`stop` when done; forges housekeep server-side.
 
 **Next:** the [Module 15 lab](15-large-files-maintenance-lab.md) — bloat a repo on purpose, measure it, adopt LFS on both forges (and inspect the pointer with your own eyes), then excise history and watch the bytes vanish. Then: cryptographic trust — signing.
 
 [← Previous](14-submodules-monorepos.md) · [Next module: Signing & Security →](16-signing-security.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

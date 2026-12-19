@@ -1,6 +1,6 @@
 # Module 11 — Debugging with Git
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](10-advanced-merging.md) · [Course home](../README.md) · [Lab](11-debugging-with-git-lab.md) · [Next →](12-hooks-automation.md)
 
@@ -12,9 +12,12 @@ History isn't just a record — it's a **debugging instrument**. When something 
 
 - [Learning objectives](#learning-objectives)
 - [1. `git bisect` — binary search over history](#1-git-bisect--binary-search-over-history)
+  - [`git bisect run` — hands off entirely](#git-bisect-run--hands-off-entirely)
 - [2. The pickaxe — search what *changed*](#2-the-pickaxe--search-what-changed)
 - [3. Line-range history — `log -L`](#3-line-range-history--log--l)
 - [4. Deep blame and `git grep`](#4-deep-blame-and-git-grep)
+  - [Blame's heavy artillery](#blames-heavy-artillery)
+  - [`git grep` — search any snapshot](#git-grep--search-any-snapshot)
 - [5. `fsck` — when even reflog fails](#5-fsck--when-even-reflog-fails)
 - [6. The debugging decision tree](#6-the-debugging-decision-tree)
 - [Summary](#summary)
@@ -31,7 +34,7 @@ After this module you can:
 6. Recover unreachable work with `fsck --lost-found`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -97,7 +100,7 @@ exit 0
 Bisect run turns an afternoon of detective work into a coffee break — over hundreds of commits it tests a dozen. This single feature justifies disciplined, *always-buildable* commits (Module 09's history hygiene): a history where every commit compiles is a history bisect can traverse without `skip` detours.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. The pickaxe — search what *changed*
 
@@ -118,7 +121,7 @@ The `-S`/`-G` distinction is precise and worth owning:
 Pickaxe answers the questions that haunt code review archaeology: when did this config key appear? who deleted the rate limiter? did this API key *ever* exist in any branch? (That last one — `-S … --all` — is step one of every leak investigation, Module 16.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Line-range history — `log -L`
 
@@ -132,7 +135,7 @@ git log -L :validateToken:src/auth/login.js   # by FUNCTION NAME — Git finds i
 The function form tracks the function even as it grows, shrinks, and drifts within the file. For "how did this gnarly function get this way?", `log -L :func:file` is the single best answer Git offers — each step shows the function's diff with its commit message attached.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Deep blame and `git grep`
 
@@ -144,24 +147,25 @@ git blame -w -C src/app.js               # ALSO detect lines COPIED/MOVED within
 git blame -w -C -C src/app.js            # …try harder (commit that created the file)
 git blame -w -C -C -C src/app.js         # …maximum effort (any commit) — slow, thorough
 git blame --ignore-rev a1b2c3d src/app.js          # see through a known noise commit
-git config blame.ignoreRevsFile .git-blame-ignore-revs   # permanent noise filter
+git blame --ignore-revs-file .git-blame-ignore-revs src/app.js   # a whole list of noise commits
+git config blame.ignoreRevsFile .git-blame-ignore-revs   # make that list the default for every blame
 ```
 
-That last one is a team-level convention both GitHub and Forgejo honor: commit a `.git-blame-ignore-revs` file listing the hashes of mass-reformatting commits ("ran prettier on everything"), and blame — CLI and forge UI — looks *through* them to the meaningful changes beneath.
+The last two are a team-level convention both GitHub and Forgejo honor: commit a `.git-blame-ignore-revs` file listing the hashes of mass-reformatting commits ("ran prettier on everything"), and blame looks *through* them — the forge UI automatically, the CLI once each clone sets `blame.ignoreRevsFile` (or passes `--ignore-revs-file`) — to the meaningful changes beneath.
 
 ### `git grep` — search any snapshot
 
 ```bash
 git grep -n "TODO" -- '*.js'             # working tree, tracked files only, line numbers
 git grep -n "TODO" v1.0 -- '*.js'        # the same search AT AN OLD RELEASE
-git grep -c "deprecated" $(git rev-list v1.0..v2.0 -- src/) | sort -t: -k2 -n   # trend over a range
+git grep -c "deprecated" $(git rev-list v1.0..v2.0 -- src/) | sort -t: -k3 -n   # trend over a range (output is rev:path:count)
 git grep -e "retry" --and -e "timeout"   # boolean combinations
 ```
 
-It's faster than external grep (it searches the object store, ignores untracked junk by construction) and — the unique trick — it searches **any revision without checking it out**. "Did v1.0 contain this string?" is one command, not a stash-checkout-grep-return dance.
+It's faster than external grep (without a revision it searches the **tracked files in your working tree**, skipping untracked junk by construction; with a revision it reads that snapshot straight from the object store) and — the unique trick — it searches **any revision without checking it out**. "Did v1.0 contain this string?" is one command, not a stash-checkout-grep-return dance.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. `fsck` — when even reflog fails
 
@@ -175,10 +179,12 @@ git show 9c4d7b0                          # inspect a dangling commit
 git branch rescued 9c4d7b0                # anchor it
 ```
 
+Reflogs matter here: a plain `git fsck` counts anything a reflog still mentions as reachable, so the commit you just lost (which HEAD's reflog remembers) is *not* reported as dangling. `--lost-found` switches that off for you (it implies `--no-reflogs`); without it, add `--no-reflogs` yourself so only refs (branches, tags, remote-tracking branches) and the index count.
+
 When does reflog miss but fsck hit? Expired reflog entries, **deleted branches** (their reflog dies with them), rebase orphans after `reflog expire`, and — the surprising one — **blobs from `git add`** that were never committed: staging writes objects, so even *staged-then-discarded* work can sometimes be exhumed (`git fsck` + `git show <blob>`). It's grim archaeology — no messages, no structure, just objects — but it has saved careers.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. The debugging decision tree
 
@@ -198,7 +204,7 @@ flowchart TD
 Every path ends the same way: a *commit* — diff, message, author — because in a well-kept history, the commit is the unit of explanation. Which is the quiet moral of the module: the debugging power you get *out* of history equals the discipline you put *in* (small commits, real messages, always-buildable — Modules 02 and 09).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -212,10 +218,8 @@ Every path ends the same way: a *commit* — diff, message, author — because i
 
 [← Previous](10-advanced-merging.md) · [Next module: Hooks & Automation →](12-hooks-automation.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

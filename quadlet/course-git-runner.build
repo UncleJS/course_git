@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
+# course-git-runner.build — builds the course's Actions runner image
+# (Module 13, opt-in) from containers/runner/Containerfile.
+#
+# TEMPLATE — installed (with @TOKENS@ substituted) by scripts/install.sh only
+# when called with --with-runner. File= points into this repo checkout: the
+# Containerfile's folder is the build context, read at build time (it is not
+# mounted into any container).
+#
+# Generates course-git-runner-build.service. course-git-runner.container
+# references this unit, so starting the runner builds the image first.
+# scripts/build.sh builds the same tag with the same labels on demand.
+
+[Unit]
+Description=Build the course-git Actions runner image (course lab, opt-in)
+
+[Build]
+ImageTag=localhost/course-git-runner:latest
+File=@REPO_ROOT@/containers/runner/Containerfile
+SetWorkingDirectory=file
+Label=io.unclejs.project=course-git
+# The base image comes from RUNNER_IMAGE in .env. (PodmanArgs instead of
+# BuildArg= so the unit works on every podman 5.x.)
+PodmanArgs=--build-arg=RUNNER_IMAGE=@RUNNER_IMAGE@
+Pull=missing

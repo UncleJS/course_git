@@ -1,6 +1,6 @@
 # Module 07 — Collaboration Workflows
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](06-remotes-synchronization.md) · [Course home](../README.md) · [Lab](07-collaboration-workflows-lab.md) · [Next →](08-tags-releases.md)
 
@@ -12,8 +12,16 @@ Git gives you the mechanics — branches, remotes, merges. A **workflow** is the
 
 - [Learning objectives](#learning-objectives)
 - [1. The pull request](#1-the-pull-request)
+  - [The lifecycle](#the-lifecycle)
+  - [The three merge buttons](#the-three-merge-buttons)
 - [2. Two collaboration topologies](#2-two-collaboration-topologies)
+  - [Shared repository — for teams](#shared-repository--for-teams)
+  - [Fork & pull — for open source / untrusted contributors](#fork--pull--for-open-source--untrusted-contributors)
 - [3. Branching strategies — the big three](#3-branching-strategies--the-big-three)
+  - [GitHub Flow — simple and continuous](#github-flow--simple-and-continuous)
+  - [GitFlow — structured releases](#gitflow--structured-releases)
+  - [Trunk-based development — maximum integration frequency](#trunk-based-development--maximum-integration-frequency)
+  - [Choosing](#choosing)
 - [4. Enforcement: protected branches & friends](#4-enforcement-protected-branches--friends)
 - [Summary](#summary)
 
@@ -29,7 +37,7 @@ After this module you can:
 6. Configure protected branches and understand review-enforcement features.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -67,18 +75,22 @@ Practical craft that separates pleasant PRs from painful ones:
 
 ### The three merge buttons
 
-Every forge offers three ways to land an approved PR — this is Module 05's merge theory wearing a UI:
+Every forge offers (at least) three ways to land an approved PR — this is Module 05's merge theory wearing a UI. The button labels differ per forge:
 
-| Button | Git equivalent | History result | Choose when |
-|--------|---------------|----------------|-------------|
-| **Merge commit** | `git merge --no-ff` | Branch structure preserved; merge commit marks the landing | You value the record of "this set landed together" |
-| **Squash & merge** | `git merge --squash` + commit | One clean commit on main; branch's micro-history discarded | Branch history is "wip, fix typo, oops" noise (very common) |
-| **Rebase & merge** | replay commits onto main | Each branch commit lands individually, linear, no merge commit | Branch history is genuinely clean and worth keeping linear |
+| Strategy | GitHub button | Forgejo option | Git equivalent | History result | Choose when |
+|----------|---------------|----------------|----------------|----------------|-------------|
+| **Merge commit** | *Create a merge commit* | *Create merge commit* | `git merge --no-ff` | Branch structure preserved; merge commit marks the landing | You value the record of "this set landed together" |
+| **Squash** | *Squash and merge* | *Create squash commit* | `git merge --squash` + commit | One clean commit on main; branch's micro-history discarded | Branch history is "wip, fix typo, oops" noise (very common) |
+| **Rebase** | *Rebase and merge* | *Rebase then fast-forward* | replay commits onto main, then fast-forward | Each branch commit lands individually, linear, no merge commit | Branch history is genuinely clean and worth keeping linear |
+
+Forgejo adds three more options to the same drop-down: *Rebase then create merge commit* (replay, then a `--no-ff` merge — linear commits *and* a landing marker), *Fast-forward only* (only allowed when `main` hasn't moved), and *Manually merged* (marks a PR merged that you already merged on the command line).
+
+⚠️ Squash and rebase both land **new commits**. A squash commit is obviously new; a rebase-merge replays your commits, so they get new SHAs whenever they have to be moved onto a newer `main` (GitHub's *Rebase and merge* always rewrites them). Either way, the commits on your local feature branch are no longer the ones on `main` — Git therefore can't see that the branch was merged, and `git branch -d` refuses to delete it (use `-D` once you've checked the PR is merged).
 
 Teams usually standardize on one (squash is the most popular default in industry; both GitHub and Forgejo let admins restrict the options). After any of them, the feature branch is disposable — both platforms offer auto-delete-on-merge.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Two collaboration topologies
 
@@ -117,7 +129,7 @@ git push origin main
 (`--ff-only` here is a tripwire: if your `main` somehow grew its own commits, it fails loudly instead of creating a mess — keep fork mains pristine.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Branching strategies — the big three
 
@@ -177,7 +189,7 @@ Everyone integrates into `main` (the *trunk*) at least daily — tiny PRs or, in
 | Open source with external contributors | Fork & pull, GitHub Flow inside |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Enforcement: protected branches & friends
 
@@ -195,11 +207,11 @@ On GitHub: repo **Settings → Branches → Branch protection rules** (or the ne
 
 Two related mechanisms worth knowing:
 
-- **CODEOWNERS** — a committed file mapping paths to required reviewers (`/db/ @data-team`). Both platforms auto-request those reviewers on matching PRs.
+- **CODEOWNERS** — a committed file mapping paths to reviewers (`/db/ @data-team`). Both platforms auto-request those reviewers on matching PRs. Where the file lives and how patterns are written differ: GitHub reads `CODEOWNERS` from `.github/`, the repo root or `docs/`, with gitignore-style patterns; Forgejo reads it from the repo root, `docs/` or `.forgejo/`, and its patterns are **regular expressions** (e.g. `^db/.*`). On GitHub, branch protection can additionally *require* a code-owner approval.
 - **Issues ↔ PRs** — `Fixes #N` / `Closes #N` in a PR description closes the issue on merge, on both platforms; the cross-references build the project's paper trail.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -213,10 +225,8 @@ Two related mechanisms worth knowing:
 
 [← Previous](06-remotes-synchronization.md) · [Next module: Tags & Releases →](08-tags-releases.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

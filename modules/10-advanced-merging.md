@@ -1,6 +1,6 @@
 # Module 10 — Advanced Merging & Cherry-picking
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](09-rewriting-history.md) · [Course home](../README.md) · [Lab](10-advanced-merging-lab.md) · [Next →](11-debugging-with-git.md)
 
@@ -12,10 +12,13 @@ Module 05 taught the happy path of merging; this module covers the rest of the t
 
 - [Learning objectives](#learning-objectives)
 - [1. Cherry-pick — one commit, transplanted](#1-cherry-pick--one-commit-transplanted)
+  - [The legitimate uses](#the-legitimate-uses)
+  - [The misuse](#the-misuse)
 - [2. Strategies vs strategy options — `-s` vs `-X`](#2-strategies-vs-strategy-options---s-vs--x)
 - [3. `rerere` — reuse recorded resolution](#3-rerere--reuse-recorded-resolution)
 - [4. Reverting a merge — and the trap](#4-reverting-a-merge--and-the-trap)
 - [5. The gnarly-conflict toolkit](#5-the-gnarly-conflict-toolkit)
+  - [`git range-diff` — did the rework address the review?](#git-range-diff--did-the-rework-address-the-review)
 - [Summary](#summary)
 
 ## Learning objectives
@@ -30,7 +33,7 @@ After this module you can:
 6. Compare patch-series versions with `range-diff`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -73,13 +76,13 @@ Cherry-picking as a *routine integration strategy* ("we just cherry-pick what we
 Conflicts during cherry-pick behave exactly like merge conflicts, with the same controls: resolve + `git cherry-pick --continue`, or `--abort`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Strategies vs strategy options — `-s` vs `-X`
 
 Two flags that look alike and differ enormously:
 
-- **`-s <strategy>`** picks the merge *algorithm*. Default is `ort` (the modern rewrite of `recursive`) — you'll essentially never change this, with one exception below.
+- **`-s <strategy>`** picks the merge *algorithm*. Default is `ort` (the modern rewrite of `recursive`; since Git 2.50 `-s recursive` is simply a synonym for `ort`) — you'll essentially never change this, with one exception below.
 - **`-X <option>`** passes a tuning option *to* the strategy.
 
 The two options everyone needs, and the precision everyone lacks:
@@ -107,10 +110,10 @@ Other `-X` options that earn their keep:
 | `-X find-renames=40%` | loosen rename detection when files moved *and* changed heavily |
 | `-X subtree=<dir>` | merging a project that lives in a subdirectory (Module 14 adjacency) |
 
-💡 Octopus merges (`git merge b1 b2 b3` — one commit, 4+ parents) exist, refuse to handle conflicts, and are mainly a curiosity outside kernel-style topic aggregation. Recognize them in `git log`; rarely make them.
+💡 Octopus merges (`git merge b1 b2 b3` — one commit, 3 or more parents) exist, refuse to handle conflicts, and are mainly a curiosity outside kernel-style topic aggregation. Recognize them in `git log`; rarely make them.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. `rerere` — reuse recorded resolution
 
@@ -126,10 +129,10 @@ From then on, every conflict you resolve is **remembered** (keyed by the conflic
 - repeatedly merging a maintenance branch into several targets;
 - the "test merge, abort, redo for real later" pattern.
 
-`git rerere diff` shows what it's about to do; `git checkout --conflict=merge <file>` restores the markers if you want to re-resolve differently. Quiet, automatic, and the difference between dreading rebase #7 and not noticing it.
+`git rerere diff` shows the resolution recorded so far for the current conflicts (as a diff against the conflicted state); `git rerere status` lists the files it's tracking. Recorded a *wrong* resolution? `git rerere forget <path>` drops it for that path, then `git checkout --conflict=merge <path>` restores the markers so you can re-resolve (and rerere records the new answer). Quiet, automatic, and the difference between dreading rebase #7 and not noticing it.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Reverting a merge — and the trap
 
@@ -146,7 +149,7 @@ This creates an inverse commit removing everything the merge brought in. Now the
 Worth internalizing before, not after, you revert a 400-file merge on `main`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. The gnarly-conflict toolkit
 
@@ -163,7 +166,7 @@ git diff --check                   # leftover markers / whitespace damage before
 git merge --abort                  # the always-available exit
 ```
 
-The `diff3` style deserves promotion to default (`git config --global merge.conflictStyle zdiff3`): it adds a `||||||| base` section showing what the line looked like *before either side touched it* — with ours/theirs/base visible, the correct resolution is usually obvious instead of guesswork.
+The `diff3` style — or its tidier variant `zdiff3` (Git 2.35+), which trims lines both sides share out of the conflict region — deserves promotion to default (`git config --global merge.conflictStyle zdiff3`; use `diff3` on older Git): it adds a `||||||| base` section showing what the line looked like *before either side touched it* — with ours/theirs/base visible, the correct resolution is usually obvious instead of guesswork.
 
 ⚠️ One asymmetry to tattoo somewhere: **during a rebase, "ours" and "theirs" swap intuitions** — "ours" is the branch you're rebasing *onto*, "theirs" is your own replayed commit. Read the markers' labels, not your assumptions.
 
@@ -174,13 +177,15 @@ For visual people, `git mergetool` launches any configured 3-way tool (VS Code, 
 After a branch is rebased/reworked, `range-diff` compares the *two versions of the patch series* — which commits changed, how their diffs differ:
 
 ```bash
-git range-diff main old-tip...new-tip      # or: github/feature...feature after a rework
+git range-diff main old-tip new-tip        # <base> <old-tip> <new-tip>
+git range-diff old-tip...new-tip           # same idea, base worked out from the symmetric range
+git range-diff github/feature...feature    # e.g. compare the pushed version with your rework
 ```
 
 Reviewers use it to re-review only what changed between force-pushes; authors use it to sanity-check that a rebase changed *nothing* but parentage.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -194,10 +199,8 @@ Reviewers use it to re-review only what changed between force-pushes; authors us
 
 [← Previous](09-rewriting-history.md) · [Next module: Debugging with Git →](11-debugging-with-git.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

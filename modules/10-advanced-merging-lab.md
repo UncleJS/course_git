@@ -1,6 +1,6 @@
 # Lab 10 — Advanced Merging & Cherry-picking
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](10-advanced-merging.md) · [Course home](../README.md) · [Next module →](11-debugging-with-git.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–09 done.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -42,7 +42,7 @@ git lg
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — The backport (cherry-pick with provenance)
 
@@ -61,16 +61,18 @@ git lg
    git cherry-pick -x main             # cherry-pick main's TIP commit (the fix)
    ```
 
-   It may conflict (1.x has no `farewell`): resolve keeping only what applies to 1.x — `security.txt` matters, the `app.py` hunk may not apply at all; if Git complains the change is empty for `app.py`, that's *correct* — take `security.txt` and continue:
+   It conflicts on `app.py`: the fix edits the `farewell()` function, which 1.x doesn't have, so Git shows 1.x's `print("hello")` against main's whole v2 block (`hello v2` plus `farewell()` with the SEC-101 line) between the markers. `security.txt` has no conflict — it's already staged. The `app.py` hunk doesn't apply to 1.x, so keep 1.x's version of that file and continue with just `security.txt`:
 
    ```bash
-   git status                           # see what actually conflicted
-   git add -A && git cherry-pick --continue
-   git log -1                           # note "(cherry picked from commit …)" — the -x trail
+   git status                           # UU app.py (conflicted), A security.txt (staged)
+   git restore --ours app.py            # keep release/1.x's app.py, drop the markers
+   git add app.py                       # mark resolved — never `git add` a file that still has markers
+   git cherry-pick --continue
+   git show --stat HEAD                 # only security.txt; note "(cherry picked from commit …)" — the -x trail
    git tag -a v1.0.1 -m "1.0.1: SEC-101 backport"
    ```
 
-3. Publish the whole topology to **both** platforms:
+3. Create an **empty** `backport-lab` repository on both platforms first (GitHub: **New repository**, no README/license/.gitignore; Forgejo at `http://localhost:1920` as `coursemaster`: **+ → New Repository**, leave "Initialize repository" unticked). Then publish the whole topology to **both**:
 
    ```bash
    git remote add github  git@github.com:<your-username>/backport-lab.git
@@ -82,7 +84,7 @@ git lg
 4. **Track A (GitHub):** switch the branch selector to `release/1.x` → commits → open the backport — the `-x` line links the provenance. **Track B (Forgejo):** same inspection at `http://localhost:1920/coursemaster/backport-lab/commits/branch/release/1.x`. Note on both: same *change*, different *hash* than main's fix — siblings, not the same commit.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — `-X ours` is not what people think
 
@@ -114,14 +116,15 @@ Design an experiment that separates "conflicting hunks" from "their other change
 3. Now the strategy with the same name — note the radical difference:
 
    ```bash
-   git switch -c experiment/sours experiment/base 2>/dev/null || git switch experiment/base
-   git merge -s ours experiment/theirs --no-edit 2>/dev/null || echo "(already merged above — read on)"
+   git switch -c experiment/sours experiment/base~1    # "Our changes", before the -X ours merge
+   git merge -s ours experiment/theirs --no-edit
+   cat exp.txt
    ```
 
-   💡 If you want the clean contrast, redo from step 1 with `-s ours`: the merged tree contains **nothing** of theirs — only the merge commit's bookkeeping records the absorption.
+   ✅ `ALPHA-ours`, `bravo`, `charlie` — and **no** `delta-from-theirs`. The merged tree contains **nothing** of theirs; only the merge commit's second parent records the absorption.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — `rerere`: resolve once, never again
 
@@ -159,7 +162,7 @@ Design an experiment that separates "conflicting hunks" from "their other change
    The line `Resolved 'app.py' using previous resolution` is rerere earning its keep. Imagine rebase #7 of a long-lived branch.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Reverting a merge, and the trap
 
@@ -192,7 +195,7 @@ Design an experiment that separates "conflicting hunks" from "their other change
 3. Push the final state everywhere: `git push github main && git push forgejo main`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — `range-diff` (mini-exercise)
 
@@ -209,7 +212,7 @@ git switch main && git branch -D series/v1 series/v2
 Read the output: `1: <hash> ! 1: <hash>` marks the changed commit — this is how reviewers audit a force-pushed PR rework.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -234,10 +237,8 @@ Read the output: `1: <hash> ! 1: <hash>` marks the changed commit — this is ho
 
 [← Theory](10-advanced-merging.md) · [Next module: Debugging with Git →](11-debugging-with-git.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

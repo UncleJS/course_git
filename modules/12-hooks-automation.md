@@ -1,6 +1,6 @@
 # Module 12 — Hooks & Automation
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](11-debugging-with-git.md) · [Course home](../README.md) · [Lab](12-hooks-automation-lab.md) · [Next →](13-ci-cd-platforms.md)
 
@@ -13,7 +13,11 @@ Git fires events — about to commit, about to push, just received a push — an
 - [Learning objectives](#learning-objectives)
 - [1. The mechanism](#1-the-mechanism)
 - [2. The client-side hooks that matter](#2-the-client-side-hooks-that-matter)
+  - [A production-quality `pre-commit`](#a-production-quality-pre-commit)
+  - [A `commit-msg` enforcing Conventional Commits](#a-commit-msg-enforcing-conventional-commits)
+  - [A `pre-push` guard](#a-pre-push-guard)
 - [3. The honesty clause: client hooks are conveniences](#3-the-honesty-clause-client-hooks-are-conveniences)
+  - [Sharing hooks anyway — `core.hooksPath`](#sharing-hooks-anyway--corehookspath)
 - [4. Server-side hooks — the actual law](#4-server-side-hooks--the-actual-law)
 - [5. The enforcement stack — who actually guards what](#5-the-enforcement-stack--who-actually-guards-what)
 - [Summary](#summary)
@@ -30,7 +34,7 @@ After this module you can:
 6. Place hooks correctly relative to protected branches and CI in the enforcement stack.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -63,7 +67,7 @@ flowchart LR
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. The client-side hooks that matter
 
@@ -74,7 +78,7 @@ Of the ~15 client hooks, four do nearly all the real-world work:
 | `pre-commit` | before the commit message is even asked for | nothing (inspect the *index*) | lint, format check, forbid debug artifacts, block large files |
 | `commit-msg` | after the message is written | path to the message file | enforce message conventions (issue IDs, Conventional Commits) |
 | `pre-push` | before anything is sent | remote name/URL; ref updates on stdin | run the test suite, forbid pushing to `main`, scan for secrets |
-| `post-checkout` / `post-merge` | after switching/merging | refs involved | reinstall dependencies when lockfiles changed, warm caches |
+| `post-checkout` / `post-merge` | after switching/merging | `post-checkout`: previous HEAD, new HEAD, and a flag (1 = branch switch, 0 = file checkout); `post-merge`: a flag (1 = squash merge) | reinstall dependencies when lockfiles changed, warm caches |
 
 ### A production-quality `pre-commit`
 
@@ -86,21 +90,21 @@ set -euo pipefail
 # 1. Block leftover conflict markers and whitespace errors (built-in check)
 git diff --cached --check
 
-# 2. Block debug droppings in staged JS/TS
-if git diff --cached --name-only --diff-filter=ACM | grep -E '\.(js|ts)$' \
-   | xargs -r grep -l 'console\.log' ; then
-    echo "✗ console.log in staged files — remove or use --no-verify if intentional" >&2
+# 2. Block debug droppings in staged JS/TS — inspect only the ADDED lines of the staged diff
+#    (not the working tree, and not console.log that is already committed)
+if git diff --cached -U0 --diff-filter=ACM -- '*.js' '*.ts' | grep -q '^+.*console\.log'; then
+    echo "✗ console.log in staged changes — remove or use --no-verify if intentional" >&2
     exit 1
 fi
 
-# 3. Block accidentally staged big files (>5 MB)
-for f in $(git diff --cached --name-only --diff-filter=ACM); do
-    size=$(git cat-file -s "$(git rev-parse ":$f")" 2>/dev/null || echo 0)
+# 3. Block accidentally staged big files (>5 MB); -z + read -d '' survives spaces in names
+while IFS= read -r -d '' f; do
+    size=$(git cat-file -s ":$f")
     if [ "$size" -gt 5242880 ]; then
         echo "✗ $f is >5MB — large files belong in LFS (Module 15)" >&2
         exit 1
     fi
-done
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
 ```
 
 Note the discipline: the hook inspects **the staged content** (`--cached`, `:$f`), not the working tree — Module 02's index distinction paying off again. A hook that checks the working tree approves things you didn't stage and rejects things you didn't commit.
@@ -111,8 +115,13 @@ Note the discipline: the hook inspects **the staged content** (`--cached`, `:$f`
 #!/usr/bin/env bash
 # .git/hooks/commit-msg — $1 is the path to the proposed message
 msg_file="$1"
+subject=$(head -1 "$msg_file")
+# Let Git's own generated subjects through: fixup!/squash!/amend! (Module 09), revert, merge
+if printf '%s\n' "$subject" | grep -qE '^((fixup|squash|amend)! |Revert |Merge )'; then
+    exit 0
+fi
 pattern='^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?!?: .{1,72}'
-if ! head -1 "$msg_file" | grep -qE "$pattern"; then
+if ! printf '%s\n' "$subject" | grep -qE "$pattern"; then
     echo "✗ Message must follow Conventional Commits, e.g.:" >&2
     echo "    feat(auth): add token refresh" >&2
     exit 1
@@ -136,7 +145,7 @@ exec ./run-fast-tests.sh         # the hook's exit code = the tests' exit code
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. The honesty clause: client hooks are conveniences
 
@@ -159,7 +168,7 @@ git config core.hooksPath githooks # each developer runs once (or a setup script
 Now hook improvements ride ordinary commits and PRs. (The popular [pre-commit framework](https://pre-commit.com) industrializes this — declarative `.pre-commit-config.yaml`, language-isolated checks — but note it's a Python tool; on this course's host-OS contract you'd run it inside a container. The lab sticks to plain `core.hooksPath`, which needs nothing but shell.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Server-side hooks — the actual law
 
@@ -183,7 +192,8 @@ Forgejo's own `pre-receive` runs everything in `pre-receive.d/`, its internal lo
 
 ```bash
 #!/usr/bin/env bash
-zero="0000000000000000000000000000000000000000"
+# the "zero" OID: 40 zeros in a SHA-1 repo, 64 in a SHA-256 one — derive it instead of hard-coding
+zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
 while read -r old new ref; do
     case "$ref" in refs/tags/*)
         if [ "$new" = "$zero" ]; then
@@ -198,7 +208,7 @@ exit 0
 (The lab installs one with `podman exec` into the Forgejo container — bring your Module 00 ops skills.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. The enforcement stack — who actually guards what
 
@@ -214,7 +224,7 @@ Hooks, protections, CI: three layers, often confused, cleanly separable by *wher
 Design rule: **fast checks early and locally (client hooks), shape rules in forge config (protections), custom law at the server (pre-receive), slow verdicts in CI.** A push should fail in milliseconds for a malformed message — not after a 10-minute pipeline.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -228,10 +238,8 @@ Design rule: **fast checks early and locally (client hooks), shape rules in forg
 
 [← Previous](11-debugging-with-git.md) · [Next module: CI/CD with Git Platforms →](13-ci-cd-platforms.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

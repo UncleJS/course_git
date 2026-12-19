@@ -1,6 +1,6 @@
 # Lab 12 — Hooks & Automation
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](12-hooks-automation.md) · [Course home](../README.md) · [Next module →](13-ci-cd-platforms.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–11 done. Forgejo running.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -43,9 +43,8 @@
    #!/usr/bin/env bash
    set -euo pipefail
    git diff --cached --check
-   if git diff --cached --name-only --diff-filter=ACM | grep -E '\.js$' \
-      | xargs -r grep -l 'console\.log'; then
-       echo "✗ console.log in staged files" >&2
+   if git diff --cached -U0 --diff-filter=ACM -- '*.js' '*.ts' | grep -q '^+.*console\.log'; then   # only lines being added by this commit
+       echo "✗ console.log in staged changes" >&2
        exit 1
    fi
    echo "✓ pre-commit checks passed"
@@ -75,15 +74,20 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — `commit-msg`: message law (local edition)
 
 1. ```bash
    cat > .git/hooks/commit-msg <<'EOF'
    #!/usr/bin/env bash
+   subject=$(head -1 "$1")
+   # let Git's generated subjects through: fixup!/squash!/amend!, Revert "…", Merge …
+   if printf '%s\n' "$subject" | grep -qE '^((fixup|squash|amend)! |Revert |Merge )'; then
+       exit 0
+   fi
    pattern='^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?!?: .{1,72}'
-   if ! head -1 "$1" | grep -qE "$pattern"; then
+   if ! printf '%s\n' "$subject" | grep -qE "$pattern"; then
        echo "✗ Use Conventional Commits: type(scope): subject" >&2
        echo "  e.g.  fix(parser): handle empty input" >&2
        exit 1
@@ -101,7 +105,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — `pre-push`: the last local gate
 
@@ -131,7 +135,7 @@ git push --no-verify forgejo main              # …and again: client hooks yiel
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Sharing hooks: `core.hooksPath`
 
@@ -142,13 +146,16 @@ mkdir githooks
 cp .git/hooks/pre-commit .git/hooks/commit-msg .git/hooks/pre-push githooks/
 git config core.hooksPath githooks            # this machine opts in
 git add githooks && git commit -m "chore: add shared git hooks"
-git push forgejo feature/hooks-demo 2>/dev/null || git push --no-verify forgejo main
+git push --no-verify forgejo main             # the hooks commit is on main; your own pre-push guards main
+git switch feature/hooks-demo && git merge --ff-only main
+git push forgejo feature/hooks-demo           # a branch: a normal push, no flag needed
+git switch main
 ```
 
 💡 Each clone runs `git config core.hooksPath githooks` once (teams put it in a `make setup` / bootstrap script). Verify yours: `git config core.hooksPath`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Server-side law on YOUR forge (the centerpiece)
 
@@ -160,12 +167,13 @@ You'll install a `pre-receive` hook inside the Forgejo container that enforces C
    cat > /tmp/conventional-commits.sh <<'EOF'
    #!/usr/bin/env bash
    # pre-receive policy: every NEW commit message must be Conventional
-   zero="0000000000000000000000000000000000000000"
+   zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')   # 40 zeros (SHA-1) or 64 (SHA-256)
    pattern='^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?!?: .{1,72}'
    while read -r old new ref; do
        [ "$new" = "$zero" ] && continue            # deletions: not our department
-       if [ "$old" = "$zero" ]; then range="$new"; else range="$old..$new"; fi
-       for c in $(git rev-list "$range"); do
+       # new ref: only commits the server doesn't already have; update: just the added range
+       if [ "$old" = "$zero" ]; then range="$new --not --all"; else range="$old..$new"; fi
+       for c in $(git rev-list $range); do
            subject=$(git log -1 --format=%s "$c")
            if ! echo "$subject" | grep -qE "$pattern"; then
                echo "✗ SERVER POLICY: non-conventional commit message:" >&2
@@ -212,7 +220,7 @@ You'll install a `pre-receive` hook inside the Forgejo container that enforces C
 5. **Track A (GitHub) reality check:** there is no step 2 on GitHub — you cannot install `pre-receive` hooks on github.com (GitHub Enterprise Server admins can). The equivalents are Settings → Rulesets (e.g. *Require signed commits*, branch/tag protections — metadata rules) and **CI checks** for content rules like message format (next module previews this). Open a repo's Settings → Rules and compare what's expressible there with what your 20-line script just did. That difference is the whole argument for understanding self-hosted forges.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — `post-receive`: automation without veto
 
@@ -232,7 +240,7 @@ git push --no-verify forgejo main      # watch for the 📦 line in 'remote:' ou
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -257,10 +265,8 @@ git push --no-verify forgejo main      # watch for the 📦 line in 'remote:' ou
 
 [← Theory](12-hooks-automation.md) · [Next module: CI/CD with Git Platforms →](13-ci-cd-platforms.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

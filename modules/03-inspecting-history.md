@@ -1,6 +1,6 @@
 # Module 03 — Inspecting History
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](02-git-fundamentals.md) · [Course home](../README.md) · [Lab](03-inspecting-history-lab.md) · [Next →](04-undoing-things.md)
 
@@ -12,10 +12,19 @@ A version control system is only as useful as your ability to *ask it questions*
 
 - [Learning objectives](#learning-objectives)
 - [1. `git log` — the history browser](#1-git-log--the-history-browser)
+  - [The three flags you'll type forever](#the-three-flags-youll-type-forever)
+  - [Detail and statistics](#detail-and-statistics)
+  - [Filtering — history as a database query](#filtering--history-as-a-database-query)
 - [2. Revision syntax — pointing at commits](#2-revision-syntax--pointing-at-commits)
+  - [Anchors](#anchors)
+  - [Walking backwards](#walking-backwards)
+  - [Ranges — sets of commits](#ranges--sets-of-commits)
+  - [Time machines and search](#time-machines-and-search)
 - [3. `git diff` — comparing any two states](#3-git-diff--comparing-any-two-states)
+  - [Reading a hunk header](#reading-a-hunk-header)
 - [4. `git show` — one object, fully](#4-git-show--one-object-fully)
 - [5. `git blame` — line-level archaeology](#5-git-blame--line-level-archaeology)
+  - [`git shortlog` — the wide-angle lens](#git-shortlog--the-wide-angle-lens)
 - [6. The same questions, in the forges](#6-the-same-questions-in-the-forges)
 - [Summary](#summary)
 
@@ -30,7 +39,7 @@ After this module you can:
 5. Run line-level archaeology with `git blame` and per-author summaries with `shortlog`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -79,7 +88,7 @@ Filters combine (AND semantics): `git log --author=ada --since=2024-01-01 -- src
 > 💡 Two content-based filters, `-S` (string add/remove) and `-G` (regex in the patch) — the "pickaxe" — are so powerful for debugging they get their own treatment in Module 11.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Revision syntax — pointing at commits
 
@@ -136,7 +145,7 @@ In the graph above, `M` is a merge: `M^1` is `C` (the branch you were on), `M^2`
 | `HEAD:src/app.js` | not a commit — *that file's content* at that commit (feed it to `git show`) |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. `git diff` — comparing any two states
 
@@ -165,7 +174,7 @@ Refinements that earn their keep:
 "Starting at line 34 for 6 lines in the old file; line 34 for 8 lines in the new" — and Git shows the enclosing function after the `@@` for orientation. Lines prefixed `-` were removed, `+` added, unprefixed are context.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. `git show` — one object, fully
 
@@ -182,7 +191,7 @@ git show HEAD~5:src/app.js     # the FILE CONTENT at that revision
 That last form — `rev:path` — is the time machine for single files: read (or redirect to a file) any version of anything without touching your working tree.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. `git blame` — line-level archaeology
 
@@ -218,7 +227,7 @@ git shortlog -sn --since="1 month ago"
 The quickest answer to "who works on this project, and how much?" — the CLI version of the contributor graphs both GitHub and Forgejo render.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. The same questions, in the forges
 
@@ -229,13 +238,13 @@ Everything in this module exists in both platforms' web UIs, because they're fro
 | `git log` | repo → Commits | repo → Commits |
 | `git show <hash>` | click a commit | click a commit |
 | `git blame` | file view → Blame | file view → Blame |
-| `git diff A..B` | `/compare/A...B` page | repo → Compare |
+| `git diff A...B` (three dots: changes on B since it diverged from A) | `/compare/A...B` page | repo → Compare |
 | `git shortlog -sn` | Insights → Contributors | Activity page |
 
 The lab makes you answer the same question both ways — CLI and web — on both platforms, until the equivalence is boring. Boring is the goal.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -249,10 +258,8 @@ The lab makes you answer the same question both ways — CLI and web — on both
 
 [← Previous](02-git-fundamentals.md) · [Next module: Undoing Things →](04-undoing-things.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

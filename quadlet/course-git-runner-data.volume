@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
+# course-git-runner-data.volume — named volume holding the Actions runner's
+# registration (.runner) and job workspace (Module 13, opt-in).
+#
+# Installed by scripts/install.sh only with --with-runner. Generates
+# course-git-runner-data-volume.service. VolumeName= keeps the volume name
+# used by earlier versions of the course, so an existing registration
+# survives.
+#
+# scripts/uninstall.sh keeps this volume unless called with --purge.
+
+[Unit]
+Description=Forgejo Actions runner data volume (course lab, opt-in)
+
+[Volume]
+VolumeName=course-git-runner-data
+Label=io.unclejs.project=course-git

@@ -1,6 +1,6 @@
 # Module 09 — Rewriting History
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](08-tags-releases.md) · [Course home](../README.md) · [Lab](09-rewriting-history-lab.md) · [Next →](10-advanced-merging.md)
 
@@ -14,7 +14,11 @@ Here begins advanced Git. Everything so far *added* history; this module **rewri
 - [1. The physics: commits are immutable](#1-the-physics-commits-are-immutable)
 - [2. `git commit --amend` — fix the last commit](#2-git-commit---amend--fix-the-last-commit)
 - [3. `git rebase` — replay onto a new base](#3-git-rebase--replay-onto-a-new-base)
+  - [Conflicts mid-rebase](#conflicts-mid-rebase)
+  - [Rebase vs merge — the eternal question, answered boringly](#rebase-vs-merge--the-eternal-question-answered-boringly)
 - [4. Interactive rebase — the history editor](#4-interactive-rebase--the-history-editor)
+  - [Splitting a commit (the `edit` superpower)](#splitting-a-commit-the-edit-superpower)
+  - [`--autosquash` — cleanup that plans itself](#--autosquash--cleanup-that-plans-itself)
 - [5. Recovering from a botched rewrite](#5-recovering-from-a-botched-rewrite)
 - [6. Publishing rewritten history — force-push etiquette](#6-publishing-rewritten-history--force-push-etiquette)
 - [Summary](#summary)
@@ -31,13 +35,13 @@ After this module you can:
 6. Recover from any botched rewrite via the reflog.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
 ## 1. The physics: commits are immutable
 
-Module 02 planted the fact; now it bears weight. A commit's ID is a hash of its content, metadata, *and parent*. Therefore **no commit can be changed** — `--amend` and `rebase` create **new** commits that resemble the old ones, then move branch pointers to the replacements. The originals remain in the object database (reachable via reflog for weeks) until garbage collection.
+Module 02 planted the fact; now it bears weight. A commit's ID is a hash of its content, metadata, *and parent*. Therefore **no commit can be changed** — `--amend` and `rebase` create **new** commits that resemble the old ones, then move branch pointers to the replacements. The originals remain in the object database until garbage collection, and the reflog keeps them findable: by default reflog entries expire after 90 days (`gc.reflogExpire`), and entries for commits no longer reachable from any branch after 30 days (`gc.reflogExpireUnreachable`).
 
 ```mermaid
 flowchart LR
@@ -58,7 +62,7 @@ Two consequences run the whole module:
 Everything else in this module is technique; that paragraph is the law.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. `git commit --amend` — fix the last commit
 
@@ -74,7 +78,7 @@ git commit --amend --no-edit           # add staged changes; keep the message
 Amend folds whatever is *staged* into a brand-new commit that replaces HEAD. Typo in the message, file you forgot, debug line you left in — amend is the answer, **provided the commit is unpushed** (else Golden Rule + §6).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. `git rebase` — replay onto a new base
 
@@ -133,7 +137,7 @@ Both integrate work; they record different *stories*. Merge preserves what actua
 `git rebase --onto <newbase> <oldbase> <branch>` is the precision variant — "take the commits after `<oldbase>` and transplant them onto `<newbase>`" — for surgical cases like moving a branch off an abandoned parent branch. And `--update-refs` drags stacked branch pointers along during a rebase — a lifesaver for stacked-PR workflows.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Interactive rebase — the history editor
 
@@ -190,7 +194,7 @@ git commit --fixup a1b2c3d        # message becomes "fixup! Add login endpoint"
 Then a single `git rebase -i --autosquash main` pre-arranges the todo list with every `fixup!` commit positioned and marked under its target. Develop fast, annotate intent, clean mechanically. (`git config --global rebase.autosquash true` makes every interactive rebase do this.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Recovering from a botched rewrite
 
@@ -204,7 +208,7 @@ git reset --hard HEAD@{5}         # …and put the branch back on it
 💡 Even easier: `git rebase --abort` *during* a rebase, and `ORIG_HEAD` (Git sets it before any rebase/merge/reset) right after one — `git reset --hard ORIG_HEAD` undoes the whole operation.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. Publishing rewritten history — force-push etiquette
 
@@ -225,7 +229,7 @@ git push --force-with-lease       # the ONLY force you should type
 One wrinkle worth knowing: force-pushing a PR branch *during* review resets reviewers' context on some platforms — coordinate ("rebased, re-review from scratch" or push fixup commits during review and autosquash at the end).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -239,10 +243,8 @@ One wrinkle worth knowing: force-pushing a PR branch *during* review resets revi
 
 [← Previous](08-tags-releases.md) · [Next module: Advanced Merging →](10-advanced-merging.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

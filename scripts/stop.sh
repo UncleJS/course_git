@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
 # stop.sh — stop the course pod. All data persists in named volumes.
 # See scripts/README.md for full documentation.
 
-. "$(dirname "$0")/lib.sh"
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${SCRIPT_DIR}/common.sh"
+cd "$REPO_ROOT"
 
 usage() {
     cat <<'EOF'
@@ -10,7 +16,8 @@ Usage: scripts/stop.sh [options]
 
 Stops the course-git pod (and every container in it, including the runner if
 it was started). Nothing is removed: named volumes keep all Forgejo data, and
-scripts/start.sh brings everything back exactly as it was.
+scripts/start.sh brings everything back exactly as it was. Works without
+.env, and is a no-op when nothing is installed or running.
 
 Options:
   --quiet      Suppress informational output (errors still print).
@@ -30,11 +37,17 @@ done
 
 require_podman
 require_user_systemd
-load_env
 
-unit_exists "$POD_UNIT" || die "Units not installed. Nothing to stop."
+if ! unit_exists "$POD_UNIT"; then
+    [ "$QUIET" = "1" ] || info "Units not installed; nothing to stop."
+    exit 0
+fi
 
-systemctl --user stop "${POD_UNIT}" 2>/dev/null || true
+# Runner first (it Requires= Forgejo), then the pod, which takes Forgejo down.
+if unit_exists "$RUNNER_UNIT"; then
+    systemctl --user stop "${RUNNER_UNIT}.service" || warn "Could not stop ${RUNNER_UNIT}"
+fi
+systemctl --user stop "${POD_UNIT}.service" || die "Could not stop ${POD_UNIT}: see journalctl --user -u ${POD_UNIT} -e"
 
 if [ "$QUIET" = "0" ]; then
     ok "Pod stopped. Data persists in named volumes: ${VOLUMES[*]}"

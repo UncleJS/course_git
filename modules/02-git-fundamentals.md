@@ -1,6 +1,6 @@
 # Module 02 — Git Fundamentals
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](01-why-version-control.md) · [Course home](../README.md) · [Lab](02-git-fundamentals-lab.md) · [Next →](03-inspecting-history.md)
 
@@ -13,7 +13,9 @@ This is the most important module in the course. Git's day-to-day commands — `
 - [Learning objectives](#learning-objectives)
 - [1. Creating a repository](#1-creating-a-repository)
 - [2. The three trees — Git's core mental model](#2-the-three-trees--gits-core-mental-model)
+  - [Reading `git status` through the model](#reading-git-status-through-the-model)
 - [3. Committing](#3-committing)
+  - [Commit messages that age well](#commit-messages-that-age-well)
 - [4. Ignoring files — `.gitignore`](#4-ignoring-files--gitignore)
 - [5. Moving and removing tracked files](#5-moving-and-removing-tracked-files)
 - [6. A complete first-session, annotated](#6-a-complete-first-session-annotated)
@@ -31,7 +33,7 @@ After this module you can:
 6. Track file renames and deletions properly.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -51,7 +53,7 @@ The entire effect is the creation of a hidden directory, `.git/`, which *is* the
 Run `git status` immediately after `init` and Git tells you: you're on branch `main` (because of the `init.defaultBranch` you set in Module 00), there are no commits yet, and any files present are **untracked** — visible to Git but not yet under version control. Git never starts tracking a file by itself; *you* promote files explicitly. This is a feature: build artifacts, logs, and secrets stay out unless invited.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. The three trees — Git's core mental model
 
@@ -102,7 +104,7 @@ Every line of `status` is a *difference between two trees*. So is every variant 
 `git diff --staged` before every commit is the cheapest code-review you will ever get. Make it a reflex.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Committing
 
@@ -147,20 +149,27 @@ message exists to record what the diff cannot show.
 > 💡 `git commit -a -m "..."` stages every *tracked, modified* file and commits in one motion — convenient, but it bypasses the composition step and never picks up *new* files. Use deliberately, not habitually.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Ignoring files — `.gitignore`
 
 Real projects generate noise: build output, dependency directories, editor swap files, `.env` secrets. The `.gitignore` file (committed to the repo like any other file, so the whole team shares it) lists patterns Git should never offer to track:
 
 ```gitignore
-# comments start with #
-node_modules/        # a trailing slash matches directories only
-*.log                # glob: any .log file, any depth
-/build               # leading slash anchors to repo root
-!important.log       # ! re-includes something excluded above
-docs/**/*.pdf        # ** crosses directory levels
+# comments start with # — and must be on their own line
+# a trailing slash matches directories only
+node_modules/
+# glob: any .log file, any depth
+*.log
+# leading slash anchors to repo root
+/build
+# ! re-includes something excluded above
+!important.log
+# ** crosses directory levels
+docs/**/*.pdf
 ```
+
+> ⚠️ A `#` only starts a comment at the beginning of a line. `*.log   # logs` is the pattern `*.log   # logs` (trailing spaces are stripped, but the `# logs` part stays), which matches nothing you meant.
 
 Rules worth knowing before they bite:
 
@@ -170,7 +179,7 @@ Rules worth knowing before they bite:
 - Personal, machine-local ignores (your editor's files) can go in `~/.config/git/ignore` instead of polluting every project's list.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Moving and removing tracked files
 
@@ -186,7 +195,7 @@ If you delete or rename with plain `rm`/`mv` instead, nothing is broken — Git 
 `git rm --cached <file>` is the special one: it removes the file *from the index only*, leaving your working copy on disk — the standard move for "oops, I committed something that should be ignored".
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. A complete first-session, annotated
 
@@ -205,7 +214,7 @@ git add .gitignore && git commit -m "Ignore build output"
 That ten-line loop — *edit, status, add, diff --staged, commit* — is 80 % of daily Git. Everything else in this course refines it.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -220,10 +229,8 @@ That ten-line loop — *edit, status, add, diff --staged, commit* — is 80 % of
 
 [← Previous](01-why-version-control.md) · [Next module: Inspecting History →](03-inspecting-history.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

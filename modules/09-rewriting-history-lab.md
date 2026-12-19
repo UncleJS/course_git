@@ -1,6 +1,6 @@
 # Lab 09 — Rewriting History
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](09-rewriting-history.md) · [Course home](../README.md) · [Next module →](10-advanced-merging.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–08 done. Set your editor for the todo lists if you haven't: `git config --global core.editor "nano"` (or your choice).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -52,7 +52,7 @@ echo "v1" > app.txt && git add . && git commit -m "Inital comit"   # typos inten
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Rebase across divergence (with a conflict)
 
@@ -94,7 +94,7 @@ echo "v1" > app.txt && git add . && git commit -m "Inital comit"   # typos inten
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Interactive rebase: from shame to PR-ready
 
@@ -104,11 +104,15 @@ echo "v1" > app.txt && git add . && git commit -m "Inital comit"   # typos inten
    git switch -c feature/export
    echo "export: csv" > export.txt   && git add . && git commit -m "Add export"
    echo "fix: header row" >> export.txt && git add . && git commit -m "fix"
-   echo "export: json" >> export.txt  && git add . && git commit -m "also json maybe?"
+   echo "export: json" > export-json.txt  && git add . && git commit -m "also json maybe?"
    echo "fix: comma bug" >> export.txt && git add . && git commit -m "aaargh"
-   echo "docs: how to export" > export.md && git add . && git commit -m "docs"
+   echo "# CSV export"  > export-csv.md
+   echo "# JSON export" > export-json.md
+   git add . && git commit -m "docs"
    git lg | head -6                # five commits, two of them embarrassing
    ```
+
+   The JSON work lives in its own file on purpose: moving `aaargh` (a CSV fix) above the JSON commit in the next step then can't conflict. Reordering commits that touch the *same* lines does conflict — you'd resolve it exactly like Part 2.
 
 2. Edit the sequence:
 
@@ -116,7 +120,7 @@ echo "v1" > app.txt && git add . && git commit -m "Inital comit"   # typos inten
    git rebase -i main
    ```
 
-   Arrange the todo list (remember: oldest first; reorder/edit lines):
+   Arrange the todo list (remember: oldest first; reorder/edit lines; recent Git shows each line as `pick <hash> # <subject>`):
 
    ```
    pick   <hash> Add export
@@ -132,29 +136,30 @@ echo "v1" > app.txt && git add . && git commit -m "Inital comit"   # typos inten
    git lg | head -4       # three commits: "Add export", "Add JSON export format", "docs"
    ```
 
-3. Split the docs commit (pretend it mixed two concerns):
+3. Split the docs commit — it mixes two concerns (CSV docs and JSON docs):
 
    ```bash
-   echo "## CSV notes" >> export.md
-   git add . && git commit --amend --no-edit       # bloat it first to make splitting meaningful
-   git rebase -i main      # mark the docs commit: edit
+   git rebase -i main      # change the docs line from pick to: edit
    # when the rebase stops there:
-   git reset HEAD~
-   git add -p export.md    # stage just one part (use e/y/n as needed) — or stage by file if simpler
-   git commit -m "Document CSV export"
-   git add . && git commit -m "Document JSON export"
+   git reset HEAD~         # undo the commit, keep its changes in the working tree
+   git status --short      # both .md files are untracked again (the commit created them)
+   git add export-csv.md && git commit -m "Document CSV export"
+   git add export-json.md && git commit -m "Document JSON export"
    git rebase --continue
+   git lg | head -5        # four commits now
    ```
 
+   When the two concerns sit in **one tracked file**, stage part of it with `git add -p <file>` instead. For a file that the split commit *created*, `git reset HEAD~` leaves it untracked and `git add -p` reports "No changes" — run `git add -N <file>` (intent to add) first so `-p` can see it.
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — `--fixup` and `--autosquash`: the professional loop
 
 ```bash
 git switch -c feature/auth main
 echo "auth: basic" > auth.txt && git add . && git commit -m "Add basic auth"
-echo "auth: tokens" >> auth.txt && git add . && git commit -m "Add token auth"
+echo "auth: tokens" > token.txt && git add . && git commit -m "Add token auth"
 # you spot a bug in the FIRST commit while working:
 sed -i 's/basic/basic (fixed quoting)/' auth.txt
 git add . && git commit --fixup :/"Add basic auth"
@@ -163,15 +168,17 @@ git rebase -i --autosquash main   # todo arrives PRE-ARRANGED — just save and 
 git lg | head -3                  # two clean commits; the fixup melted into its target
 ```
 
+> The token code goes into its own file so the fixup can slide under "Add token auth" cleanly. If the fixup edited a line *next to* lines a later commit added, moving it earlier would conflict — autosquash moves commits; it doesn't make overlapping edits disappear.
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Botch a rewrite, recover
 
 1. Destroy good work with a careless interactive rebase:
 
    ```bash
-   git switch main && git merge feature/export feature/auth 2>/dev/null || git merge feature/export
+   git switch main && git merge feature/export    # fast-forward: main now ends with the export commits
    git rebase -i HEAD~3            # now DELETE one of the pick lines entirely; save
    git lg | head -5                # a commit is gone
    ```
@@ -179,13 +186,13 @@ git lg | head -3                  # two clean commits; the fixup melted into its
 2. Recover via reflog:
 
    ```bash
-   git reflog | head -8            # find "rebase (start)" — the entry BEFORE it is your old tip
-   git reset --hard HEAD@{<n>}     # or: git reset --hard ORIG_HEAD  (set by the rebase)
+   git reflog | head -8            # find "rebase (start)" at HEAD@{n}; the line just BELOW it, HEAD@{n+1}, is your old tip
+   git reset --hard HEAD@{<n+1>}   # or: git reset --hard ORIG_HEAD  (set by the rebase)
    git lg | head -5                # restored
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — Force-push etiquette (both platforms)
 
@@ -227,7 +234,7 @@ git lg | head -3                  # two clean commits; the fixup melted into its
 4. **Track A:** GitHub enforces the same via Settings → Branches/Rulesets (enable "Block force pushes" on a repo of yours and repeat — same refusal, different forge).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -252,10 +259,8 @@ git lg | head -3                  # two clean commits; the fixup melted into its
 
 [← Theory](09-rewriting-history.md) · [Next module: Advanced Merging →](10-advanced-merging.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

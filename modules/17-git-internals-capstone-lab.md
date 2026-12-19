@@ -1,6 +1,6 @@
 # Lab 17 — Git Internals + Capstone
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](17-git-internals-capstone.md) · [Course home](../README.md)
 
@@ -9,12 +9,19 @@
 ## Table of Contents
 
 - [Prerequisites](#prerequisites)
-- **[Act I — Internals safari](#act-i--internals-safari)**
-- [Part 1 — Objects, hand-made](#part-1--objects-hand-made)
-- [Part 2 — Refs, HEAD, reflog: just files](#part-2--refs-head-reflog-just-files)
-- [Part 3 — Packfiles: where deltas finally live](#part-3--packfiles-where-deltas-finally-live)
-- [Part 4 — Worktrees & attributes (quick hands-on)](#part-4--worktrees--attributes-quick-hands-on)
-- **[Act II — The capstone](#act-ii--the-capstone)**
+- [Act I — Internals safari](#act-i--internals-safari)
+  - [Part 1 — Objects, hand-made](#part-1--objects-hand-made)
+  - [Part 2 — Refs, HEAD, reflog: just files](#part-2--refs-head-reflog-just-files)
+  - [Part 3 — Packfiles: where deltas finally live](#part-3--packfiles-where-deltas-finally-live)
+  - [Part 4 — Worktrees & attributes (quick hands-on)](#part-4--worktrees--attributes-quick-hands-on)
+- [Act II — The capstone](#act-ii--the-capstone)
+  - [Phase 1 — Foundation *(Modules 02, 04, 12)*](#phase-1--foundation-modules-02-04-12)
+  - [Phase 2 — Two platforms, protected *(Modules 06, 07)*](#phase-2--two-platforms-protected-modules-06-07)
+  - [Phase 3 — Quality gates *(Modules 11, 13)*](#phase-3--quality-gates-modules-11-13)
+  - [Phase 4 — Provenance & release *(Modules 08, 16, 13)*](#phase-4--provenance--release-modules-08-16-13)
+  - [Phase 5 — Stress test *(Modules 09, 10, 15)*](#phase-5--stress-test-modules-09-10-15)
+  - [Phase 6 — Prove the model *(Modules 01, 17)*](#phase-6--prove-the-model-modules-01-17)
+  - [Done?](#done)
 - [Check your understanding (the last one)](#check-your-understanding-the-last-one)
 
 ## Prerequisites
@@ -22,16 +29,13 @@
 - The whole course. Especially Labs 05 (refs), 11 (fsck), 15 (packs), 16 (signing).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-# Act I — Internals safari
+## Act I — Internals safari
 
-
-[↑ Table of Contents](#table-of-contents)
-
-## Part 1 — Objects, hand-made
+### Part 1 — Objects, hand-made
 
 1. An empty repository — count the objects (none):
 
@@ -74,7 +78,7 @@
    git cat-file -p $COMMIT                   # tree, author, committer, message — no parent (first commit)
    git update-ref refs/heads/main $COMMIT
    git log --oneline                         # porcelain agrees: one commit
-   git checkout main -- . 2>/dev/null || git restore .   # materialize the working tree
+   git restore .                             # materialize the working tree from the index
    cat greeting.txt
    ```
 
@@ -90,9 +94,8 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
 
-## Part 2 — Refs, HEAD, reflog: just files
+### Part 2 — Refs, HEAD, reflog: just files
 
 ```bash
 cat .git/HEAD                          # ref: refs/heads/main
@@ -100,31 +103,29 @@ cat .git/refs/heads/main               # the commit oid
 git update-ref refs/heads/main HEAD~1  # move the branch with plumbing…
 git log --oneline                      # …history "lost" (it isn't — you know better by now)
 cat .git/logs/refs/heads/main          # the reflog: a plain text journal — read your own rescue map
-git update-ref refs/heads/main "$(git rev-list --all --topo-order | head -1)" 2>/dev/null || git reset --hard HEAD@{1}
+git update-ref refs/heads/main main@{1} # move it back to where the reflog says it was one step ago
 git log --oneline                      # restored (Module 04, now with X-ray vision)
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
 
-## Part 3 — Packfiles: where deltas finally live
+### Part 3 — Packfiles: where deltas finally live
 
 ```bash
 for i in $(seq 1 50); do echo "line $i" >> big.txt; git add big.txt; git commit -qm "grow $i"; done
 find .git/objects -type f | wc -l       # ~150 loose objects
 git gc --quiet
-find .git/objects -type f | wc -l       # collapsed into pack + idx
+find .git/objects -type f               # collapsed: one .pack + .idx (+ .rev), plus info/packs and info/commit-graph
 ls .git/objects/pack/
 git verify-pack -v .git/objects/pack/*.idx | head -15
 git verify-pack -v .git/objects/pack/*.idx | grep chain | head -3
 ```
 
-Read the `verify-pack` output: blobs with a sixth column are **deltas against another object** — 50 near-identical versions of `big.txt` stored as one base + tiny diffs. Module 01's "snapshots conceptually, deltas in storage", verified empirically.
+Read the `verify-pack` output. Every line has five columns: oid, type, size, size in the pack, offset. A **deltified** object has two more: its delta-chain depth and the oid of the base object it is stored against. So 50 near-identical versions of `big.txt` become one whole copy plus tiny diffs. Check which version is whole: `git rev-parse HEAD:big.txt` is a line *without* the extra columns. Git keeps the **newest** version whole and stores older ones as deltas, because recent versions are the ones you read most. Module 01's "snapshots conceptually, deltas in storage", verified empirically.
 
 
-[↑ Table of Contents](#table-of-contents)
 
-## Part 4 — Worktrees & attributes (quick hands-on)
+### Part 4 — Worktrees & attributes (quick hands-on)
 
 ```bash
 git worktree add ../plumbing-hotfix main~5     # a second checkout, 5 commits back
@@ -139,11 +140,11 @@ git check-attr -a big.txt                      # which rules apply to a path
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-# Act II — The capstone
+## Act II — The capstone
 
 Build **`taskcli`** — a tiny task-list shell tool — from `git init` to a signed, reviewed, CI-verified `v1.0.0` released on **both** platforms. This is a *checklist*; the commands live in your fingers (and the [CHEATSHEET](../CHEATSHEET.md) if they don't yet). Tick every box.
 
@@ -158,17 +159,19 @@ Build **`taskcli`** — a tiny task-list shell tool — from `git init` to a sig
 
 - [ ] Empty repos on GitHub and Forgejo; remotes `github` + `forgejo`; push `main` to both.
 - [ ] Protect `main` on both: PRs only, 1 approval (Forgejo: review from `devtwo`), no force-push.
-- [ ] Feature branch `feat/done-command` (`done <n>` marks a task), via **PR on each platform**: GitHub solo-review flow; Forgejo with `devtwo` as a real reviewer requesting one change. Squash-merge one PR, merge-commit the other; compare the resulting graphs.
+- [ ] Feature branch `feat/done-command` (`done <n>` marks a task), via a **PR on Forgejo** with `devtwo` as a real reviewer requesting one change. Merge it with a **merge commit**.
+- [ ] Feature branch `feat/clear-command` (`clear` empties the list), via a **PR on GitHub** (solo-review flow). **Squash-merge** it. Compare the two shapes in `git log --graph`.
+- [ ] Keep **one** `main`. Merge each PR on one forge only, then sync: `git pull <that-forge> main` locally and push the same `main` to the other forge. Never merge different PRs on each side independently, or the two `main`s diverge and can't both be pushed to. The sync push bypasses the PR-only rule, so allow it for yourself only: on GitHub, leave *Do not allow bypassing the above settings* unchecked (repo admins can push); on Forgejo, add your user to the rule's push allowlist. Use the same habit for every later merge in this capstone.
 
 ### Phase 3 — Quality gates *(Modules 11, 13)*
 
 - [ ] `test.sh` covering add/list/done. Find-a-bug drill: plant a bug 10+ commits deep on a branch, convict it with `git bisect run`, fix forward.
 - [ ] CI workflow on **both** platforms (`.github/workflows/` + `.forgejo/workflows/`, your runner from Lab 13) running `test.sh` on push + PR.
-- [ ] Make the CI check **required** on both `main`s. Prove it: open a PR with a failing test → blocked → fix → green → merge.
+- [ ] Make the CI check **required** on both `main`s. Prove it: open a PR with a failing test → blocked → fix → green → merge (on one forge, then sync the other).
 
 ### Phase 4 — Provenance & release *(Modules 08, 16, 13)*
 
-- [ ] SSH signing on (`commit.gpgsign true`); keys registered/verified on both forges; commits show **Verified** on both.
+- [ ] SSH signing on (`commit.gpgsign true`); keys registered/verified on both forges, and your committer email verified on both accounts (Module 16 §3); commits show **Verified** on both.
 - [ ] Tag **signed** `v1.0.0`; push with tags; tag-triggered release workflow publishes a release with a tar.gz + SHA256SUMS on at least one platform (both for full marks).
 - [ ] `git describe --tags` returns `v1.0.0` exactly. Run `git verify-tag v1.0.0` and `git verify-commit HEAD`.
 
@@ -182,14 +185,27 @@ Build **`taskcli`** — a tiny task-list shell tool — from `git init` to a sig
 
 - [ ] In your final repo: use `cat-file -p` to walk HEAD → tree → one blob, and screenshot/note the chain.
 - [ ] `git verify-pack` after a `gc`: find one delta chain.
-- [ ] The distributed finale: clone your Forgejo copy fresh, point it at a brand-new empty GitHub repo, push everything (`--mirror` if you're bold) — and confirm the entire project, tags and all, survived a "platform migration" untouched. **That** is what you now know in your bones: *the repository is yours; platforms are interchangeable lenses.*
+- [ ] The distributed finale: migrate the whole project from Forgejo to a brand-new empty GitHub repo (`taskcli-migrated`), and confirm everything survived, tags and LFS content included. Git's mirror copies refs and objects, but **not** LFS content, which lives in the forge's separate LFS store (Phase 5 put an asset there). So move both:
+
+  ```bash
+  cd ~/git-course-labs
+  git clone --mirror forgejo-local:coursemaster/taskcli.git taskcli-mirror.git
+  cd taskcli-mirror.git
+  git lfs fetch --all                 # download every LFS object any ref points to
+  git lfs push --all git@github.com:<your-username>/taskcli-migrated.git   # upload them first
+  git push --mirror git@github.com:<your-username>/taskcli-migrated.git    # then every ref
+  ```
+
+  Forgejo keeps a `refs/pull/<n>/head` ref for each PR, and the mirror copies them. GitHub refuses pushes to `refs/pull/*`, so expect `[remote rejected] … (deny updating a hidden ref)` lines for those; your branches and tags still arrive.
+
+  Then clone `taskcli-migrated` fresh and check: `git log --oneline --all`, `git tag`, `git lfs ls-files` on the asset branch, and that the asset is real content, not a pointer. **That** is what you now know in your bones: *the repository is yours; platforms are interchangeable lenses.*
 
 ### Done?
 
 Compare the experience with Lab 01's copy-and-rename mess. Then go look at any real project's history with `git lg`, `blame -w -C`, `log -L`, `cat-file -p` — none of it is mysterious anymore.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -214,10 +230,8 @@ Compare the experience with Lab 01's copy-and-rename mess. Then go look at any r
 
 [← Theory](17-git-internals-capstone.md) · [Course home](../README.md) — **Congratulations. Course complete.** 🎓
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

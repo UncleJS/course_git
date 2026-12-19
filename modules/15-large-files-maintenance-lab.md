@@ -1,6 +1,6 @@
 # Lab 15 — Large Files & Repo Maintenance
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](15-large-files-maintenance.md) · [Course home](../README.md) · [Next module →](16-signing-security.md)
 
@@ -17,10 +17,12 @@
 
 ## Prerequisites
 
-- Labs 00–14 done. `git lfs` installed on the host (`git lfs version`); if missing, install via your distro package (`git-lfs`).
+- Labs 00–14 done.
+- **Git LFS on the host.** Git LFS is a Git extension, so it must be installed next to your host `git`, not in a container: check with `git lfs version`, and if it's missing install your distro's `git-lfs` package. It is the only host tool this course needs besides Git itself. `git lfs install` (Part 2) also adds the LFS filter settings to your global `~/.gitconfig`.
+- The lab Forgejo has its LFS server enabled (`LFS_START_SERVER=true` in the course's `.env.example`). If you set up your forge before that setting existed, re-run `scripts/install.sh` and restart the pod.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -62,7 +64,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — LFS from day one (the right way)
 
@@ -121,7 +123,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Repair the bloated repo (history surgery)
 
@@ -148,12 +150,15 @@ Back to `bloat-lab` — migrate its committed binaries into LFS, history-wide:
    ```bash
    git reflog expire --expire=now --all
    git gc --prune=now --aggressive
-   du -sh .git                          # megabytes → small; .git/lfs holds the content now
+   du -sh .git/objects .git/lfs         # objects: tiny now; lfs: still ~25 MB
    ```
+
+   Measure the two folders separately: `du -sh .git` adds them together and seems not to shrink. The Git object database is now small, because history stores only pointers. `.git/lfs` still holds all five versions **locally**, because `migrate` copied them there. The win is for everyone else: a clone downloads only the LFS objects its checkout needs (here, none, because the last commit deleted `promo.bin`). `git lfs prune` can later delete local LFS objects that are old and already pushed.
 
 4. Publish to a **fresh** Forgejo repo (`bloat-lab-clean`) — rewritten history goes to clean remotes:
 
    ```bash
+   git lfs install                      # adds this repo's pre-push hook, so the push uploads LFS content
    git remote add forgejo forgejo-local:coursemaster/bloat-lab-clean.git
    git push -u forgejo main
    ```
@@ -161,7 +166,7 @@ Back to `bloat-lab` — migrate its committed binaries into LFS, history-wide:
    💡 Had this been shared: freeze, announce, force-push, **everyone re-clones** — re-read the theory's checklist now, while the rewrite is fresh in your hands.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Maintenance as a habit
 
@@ -179,21 +184,30 @@ Back to `bloat-lab` — migrate its committed binaries into LFS, history-wide:
 
    ```bash
    git maintenance start
-   git config --get-all maintenance.repo --global 2>/dev/null || git config --list | grep maintenance | head -5
+   git config --global --get-all maintenance.repo
    systemctl --user list-timers | grep -i git || echo "(scheduler entries vary by platform)"
    git maintenance run --task=commit-graph   # run one task by hand
    ```
 
-3. **Server-side housekeeping (Track B privilege):** Forgejo → **Site Administration → Self Checks / Monitoring → (Dashboard)**: run *Garbage collect all repositories* — the same `gc`, fleet-wide, via the UI. On GitHub this happens invisibly; on your forge, you're the one who pushes the button.
+   ⚠️ This step changes your host, not just the repo. On Linux with systemd, `git maintenance start` writes and enables systemd **user** timers (`git-maintenance@hourly.timer`, `@daily`, `@weekly`, units under `~/.config/systemd/user/`), and it adds this repo's path to `maintenance.repo` in your **global** `~/.gitconfig`. Step 4 undoes both.
 
-4. Clean up the experiment debris:
+3. **Server-side housekeeping (Track B privilege):** Forgejo → **Site Administration → Dashboard → Maintenance operations**: run *Garbage collect all repositories* — the same `gc`, fleet-wide, via the UI. On GitHub this happens invisibly; on your forge, you're the one who pushes the button.
+
+4. Clean up the experiment debris, including the scheduler from step 2:
 
    ```bash
    rm -rf ~/git-course-labs/bloat-lab.backup
+   cd ~/git-course-labs/hellogitworld
+   git maintenance unregister           # removes this repo from the global maintenance.repo list
+   git config --global --get-all maintenance.repo || echo "no repos registered"
+   git maintenance stop                 # only if nothing is registered: removes the systemd user timers
+   systemctl --user list-timers | grep -i git || echo "timers gone"
    ```
 
+   Skip `git maintenance stop` if you registered other repos on purpose: it stops scheduled upkeep for all of them.
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -208,20 +222,18 @@ Back to `bloat-lab` — migrate its committed binaries into LFS, history-wide:
 <details>
 <summary>Answers</summary>
 
-1. All five historical versions remained reachable from earlier commits — deletion only changes new snapshots. Only history rewriting (e.g. `filter-repo`, `lfs migrate`) removes them.
+1. All five historical versions remained reachable from earlier commits — deletion only changes new snapshots. Only history rewriting (e.g. `lfs migrate`, or `filter-repo`) followed by expiring the reflog and pruning removes them.
 2. A ~130-byte pointer file (version, sha256 oid, size). The `clean` filter (on add) replaces content with the pointer; the `smudge` filter (on checkout) fetches and restores content.
 3. The tracking patterns live there; a clone without it wouldn't apply the LFS filters and would commit real binaries (or fail to smudge pointers) — the configuration must travel with the repo.
 4. Rewriting any ancestor changes its hash; every descendant references its parent's hash, so the change cascades through the entire subsequent history (Module 02's hash-chaining).
-5. `gc` is a one-shot repack-and-prune; `maintenance start` registers recurring scheduled tasks (commit-graph, prefetch, incremental repack…) that keep the repo continuously optimized without big pauses.
+5. `gc` is a one-shot repack-and-prune; `maintenance start` registers recurring scheduled tasks (commit-graph, prefetch, incremental repack…) that keep the repo continuously optimized without big pauses. It does so by installing user-level timers and global Git config, which is why it needs `unregister`/`stop` to clean up.
 
 </details>
 
 [← Theory](15-large-files-maintenance.md) · [Next module: Signing & Security →](16-signing-security.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

@@ -1,6 +1,6 @@
 # Lab 05 — Branching & Merging
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](05-branching-merging.md) · [Course home](../README.md) · [Next module →](06-remotes-synchronization.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–04 done. The `git lg` alias from Lab 03.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -42,7 +42,8 @@ git add . && git commit -m "Add bread recipe"
    ```bash
    cat .git/HEAD                    # ref: refs/heads/main
    cat .git/refs/heads/main         # a commit hash
-   git rev-parse HEAD               # same hash
+   git rev-parse main               # same hash — the robust way to read a branch
+   git rev-parse HEAD               # same hash again
    ```
 
 2. Create a branch and observe — *no files copied, one pointer written*:
@@ -50,8 +51,11 @@ git add . && git commit -m "Add bread recipe"
    ```bash
    git branch feature/pizza
    cat .git/refs/heads/feature/pizza   # identical hash to main
+   git rev-parse feature/pizza main    # the same comparison, asked of Git
    git branch -vv
    ```
+
+   💡 In a fresh repo each branch is a small file under `.git/refs/heads/`. Git may later move refs into `.git/packed-refs` (after `git gc`), and repos using the newer *reftable* format have no such files at all — so in scripts and everyday use, read refs with `git rev-parse <branch>`, not `cat`.
 
 3. Switch, and watch `HEAD` change (and nothing else):
 
@@ -61,7 +65,7 @@ git add . && git commit -m "Add bread recipe"
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Fast-forward merge
 
@@ -93,7 +97,7 @@ git add . && git commit -m "Add bread recipe"
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Three-way merge (no conflict)
 
@@ -120,7 +124,7 @@ git add . && git commit -m "Add bread recipe"
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Conflict! (and calm resolution)
 
@@ -158,20 +162,30 @@ git add . && git commit -m "Add bread recipe"
    #   500g (3 cups) flour, 350ml (1.5 cups) water, 10g (2 tsp) salt
    git add bread.txt                # declare it resolved
    git status                       # "All conflicts fixed but you are still merging"
+   ```
+
+5. ⚠️ Before committing, verify no markers survived — a classic real-world bug. Check what you are *about to commit* (the index):
+
+   ```bash
+   git diff --cached --check        # silence = clean; "leftover conflict marker" = go back and fix
+   grep -n '<<<<<<<' -r . --exclude-dir=.git || echo "no leftover markers"
+   ```
+
+   Plain `git diff --check` would not help here: it compares the working tree with the index, and after `git add` those are identical.
+
+6. Commit the merge and tidy up:
+
+   ```bash
    git commit                       # accept the default merge message
+   git diff --check HEAD^1 HEAD     # after the fact: what the merge brought into main
    git lg
    git branch -d feature/metric
    ```
 
-5. ⚠️ Verify no markers survived — a classic real-world bug:
-
-   ```bash
-   git diff --check                 # silence = clean
-   grep -n '<<<<<<<' -r . --exclude-dir=.git || echo "no leftover markers"
-   ```
+   💡 Why not `git show --check HEAD`? For a merge commit `git show` prints a *combined* diff, and `--check` reports nothing for it. Diffing against the first parent (or `git show --check --first-parent HEAD`) does catch committed markers.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Detached HEAD without fear
 
@@ -187,11 +201,11 @@ git switch main && git branch -D experiment-kept
 The rule you just practiced: *detached commits are fine — give them a branch before you leave.*
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — The graph on both platforms
 
-1. Create `branch-lab` (empty) on each platform and push **everything**:
+1. Create `branch-lab` (empty) on each platform and push `main`. Its history contains every merge you made — the feature branches themselves were deleted, so `main` is all there is to push:
 
    ```bash
    git remote add github git@github.com:<your-username>/branch-lab.git
@@ -200,18 +214,18 @@ The rule you just practiced: *detached commits are fine — give them a branch b
    git push -u forgejo main
    ```
 
-2. **Track A (GitHub):** repo → Commits. Spot the merge commits ("Merge branch …"). Note GitHub's default commit list is *linear* — graph structure shows in **Network** (Insights → Network).
+2. **Track A (GitHub):** repo → Commits. Spot the merge commits ("Merge branch …"). Note GitHub's default commit list is *linear*. The graph shows in **Insights → Network**, but GitHub offers the network graph only for **public** repositories (or with a paid plan). If your `branch-lab` is private, either make it public for this step (Settings → Danger Zone → Change visibility) or skip it — Track B shows the same graph.
 3. **Track B (Forgejo):** repo → Commits, and then the **Graph** view (`http://localhost:1920/coursemaster/branch-lab/graph`) — Forgejo draws the full commit graph natively, exactly like `git lg`. Find your three-way merge and your conflict-resolution merge; click each and inspect both parents.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
 ## Check your understanding
 
 1. Why is creating a branch in Git O(1) regardless of repository size?
-2. What two conditions made Part 2's merge a fast-forward, and what flag would have produced a merge commit anyway?
+2. What condition made Part 2's merge a fast-forward, and what flag would have produced a merge commit anyway?
 3. In the merge commit from Part 3, what are `HEAD^1` and `HEAD^2` respectively?
 4. During Part 4's conflict, what did `git add bread.txt` actually communicate to Git?
 5. You committed in detached HEAD and switched away without creating a branch. Is the commit lost? How would you get it back?
@@ -229,10 +243,8 @@ The rule you just practiced: *detached commits are fine — give them a branch b
 
 [← Theory](05-branching-merging.md) · [Next module: Remotes & Synchronization →](06-remotes-synchronization.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

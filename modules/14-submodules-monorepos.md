@@ -1,6 +1,6 @@
 # Module 14 — Submodules, Subtrees & Monorepos
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](13-ci-cd-platforms.md) · [Course home](../README.md) · [Lab](14-submodules-monorepos-lab.md) · [Next →](15-large-files-maintenance.md)
 
@@ -12,9 +12,13 @@ Sooner or later one repository isn't enough — or is too much. A project depend
 
 - [Learning objectives](#learning-objectives)
 - [1. Submodules — pinning, not merging](#1-submodules--pinning-not-merging)
+  - [The three facts that prevent every submodule disaster](#the-three-facts-that-prevent-every-submodule-disaster)
 - [2. Subtrees — absorbing instead of pinning](#2-subtrees--absorbing-instead-of-pinning)
 - [3. Monorepo vs polyrepo — the architecture the tools serve](#3-monorepo-vs-polyrepo--the-architecture-the-tools-serve)
 - [4. Big-repo survival tools](#4-big-repo-survival-tools)
+  - [`sparse-checkout` — omit working-tree *files* (full history kept)](#sparse-checkout--omit-working-tree-files-full-history-kept)
+  - [Shallow clone (`--depth`) — omit *old history*](#shallow-clone---depth--omit-old-history)
+  - [Partial clone (`--filter`) — omit *blob content*, fetch lazily](#partial-clone---filter--omit-blob-content-fetch-lazily)
 - [Summary](#summary)
 
 ## Learning objectives
@@ -28,7 +32,7 @@ After this module you can:
 5. Tame huge repos with `sparse-checkout`, `--depth`, and `--filter=blob:none`, and know which to use when.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -62,7 +66,7 @@ The pin is the whole point: builds are **reproducible** (checkout of A always yi
    git submodule update --init --recursive
    ```
 
-2. **Submodules check out in detached HEAD — at the pinned commit, on purpose.** The superproject says "commit `abc123`", not "branch main" — so that's what gets checked out (Module 05's inspection mode, used architecturally). Updating the dependency = going *into* the submodule, checking out something newer, then committing the new pin in the superproject:
+2. **Submodules check out in detached HEAD — at the pinned commit, on purpose.** The superproject says "commit `abc123`", not "branch main" — so that's what `git submodule update` (and `clone --recurse-submodules`) checks out (Module 05's inspection mode, used architecturally). The one exception: right after `git submodule add`, the submodule is an ordinary fresh clone, still on its default branch; the detached state appears in every later clone/update. Updating the dependency = going *into* the submodule, checking out something newer, then committing the new pin in the superproject:
 
    ```bash
    cd vendor/libgreet && git fetch && git checkout v2.1.0 && cd ../..
@@ -83,14 +87,14 @@ git submodule foreach 'git fetch --all'      # run anything across all submodule
 git diff --submodule=log                     # superproject diffs show inner commit logs
 ```
 
-Removing one (the un-obvious sequence): `git submodule deinit <path>`, `git rm <path>`, commit. 
+Removing one (the un-obvious sequence): `git submodule deinit -f <path>`, `git rm <path>`, commit — then `rm -rf .git/modules/<name>` to delete the submodule's cached repository, which Git keeps so it could restore the submodule later (`<name>` is the name in `.gitmodules`, usually the path).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Subtrees — absorbing instead of pinning
 
-`git subtree` takes the opposite bet: **copy B's content into A's history** under a prefix, optionally squashed:
+`git subtree` takes the opposite bet: **copy B's content into A's history** under a prefix, optionally squashed. (It ships in Git's `contrib/`: Debian/Ubuntu include it in the `git` package, but on Fedora/RHEL it is a separate `git-subtree` package. If `git subtree` says "not a git command", install that.)
 
 ```bash
 git subtree add --prefix vendor/libgreet forgejo-local:coursemaster/libgreet.git main --squash
@@ -113,7 +117,7 @@ After `subtree add`, repository A is *just a repository* — the vendored code i
 Rule of thumb: **subtree when consumers should be oblivious; submodule when the boundary itself matters.** And often, neither — a *package manager* (npm, cargo, go modules…) with a lockfile is the right home for ordinary dependencies; submodules shine specifically when you co-develop the dependency or there's no registry to use.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Monorepo vs polyrepo — the architecture the tools serve
 
@@ -124,7 +128,9 @@ Rule of thumb: **subtree when consumers should be oblivious; submodule when the 
 ```mermaid
 flowchart TB
     subgraph "Polyrepo"
-        A1["svc-auth"] ; A2["svc-billing"] ; A3["lib-common"]
+        A1["svc-auth"]
+        A2["svc-billing"]
+        A3["lib-common"]
         A1 -.->|"depends on v1.2"| A3
         A2 -.->|"depends on v1.4 (skew!)"| A3
     end
@@ -136,7 +142,7 @@ flowchart TB
 There is no universally right answer; there is a right *question*: **where do your changes cut?** If most changes stay within one component, polyrepo friction is rarely felt. If they routinely span components, every spanning change pays the polyrepo coordination tax — and a monorepo (with investment in CI selectivity and the tools below) pays off. Submodules sit between the stools — a "meta-repo of submodules" simulates a monorepo poorly and is the most regretted of the three patterns.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Big-repo survival tools
 
@@ -151,7 +157,7 @@ git sparse-checkout add services/billing            # widen
 git sparse-checkout disable                         # everything back
 ```
 
-You have all of history; you just *materialize* only the directories you work on. The monorepo dev's daily driver — a 30-GB working tree becomes 300 MB while `log`/`diff`/`blame` over everything still work.
+You have all of history; you just *materialize* only the directories you work on. Since Git 2.37, `set` uses **cone mode** by default: you name directories (not glob patterns), and files at the repository root are always included. The monorepo dev's daily driver — a 30-GB working tree becomes 300 MB while `log`/`diff`/`blame` over everything still work.
 
 ### Shallow clone (`--depth`) — omit *old history*
 
@@ -159,7 +165,7 @@ You have all of history; you just *materialize* only the directories you work on
 git clone --depth 1 <url>      # only the latest commit's worth of history
 ```
 
-Tiny and fast, but a genuinely **truncated** repo: `log` stops at the bottom, `bisect`/`blame` lose their past, and some operations against the missing history misbehave. Right for **CI jobs and throwaway builds** (clone, build, discard); wrong as a working repo. (`git fetch --unshallow` converts to a full clone later.)
+Tiny and fast, but a genuinely **truncated** repo (and `--depth` implies `--single-branch`: you get only the default branch, unless you add `--no-single-branch`): `log` stops at the bottom, `bisect`/`blame` lose their past, and some operations against the missing history misbehave. Right for **CI jobs and throwaway builds** (clone, build, discard); wrong as a working repo. (`git fetch --unshallow` converts to a full clone later.)
 
 ### Partial clone (`--filter`) — omit *blob content*, fetch lazily
 
@@ -176,7 +182,7 @@ The modern sweet spot: you get the **complete commit graph** (log/bisect/merge a
 | `--filter=blob:none` | blob contents (lazy) | ✓ full graph | huge repos, real work |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -189,10 +195,8 @@ The modern sweet spot: you get the **complete commit graph** (log/bisect/merge a
 
 [← Previous](13-ci-cd-platforms.md) · [Next module: Large Files & Maintenance →](15-large-files-maintenance.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

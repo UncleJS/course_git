@@ -1,10 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
 # course-git-forgejo.container — the Forgejo git forge.
 #
 # TEMPLATE — installed (with @TOKENS@ substituted) by scripts/install.sh.
 #
 # All Forgejo configuration arrives via FORGEJO__section__KEY environment
-# variables from the repo-local .env — no bind-mounted app.ini, no bind
-# mounts at all. All state lives on the named volume course-git-forgejo-data.
+# variables — no bind-mounted app.ini, no bind mounts at all. General
+# settings come from the repo-local .env; the port-related settings below
+# are derived from FORGEJO_HTTP_PORT / FORGEJO_SSH_PORT so they can't drift
+# (Environment= wins over the same key in EnvironmentFile=). All state lives
+# on the named volume from course-git-forgejo-data.volume.
 
 [Unit]
 Description=Forgejo git forge (course lab)
@@ -13,9 +19,17 @@ Description=Forgejo git forge (course lab)
 ContainerName=course-git-forgejo
 Image=@FORGEJO_IMAGE@
 Pod=course-git-pod.pod
+Label=io.unclejs.project=course-git
 EnvironmentFile=@ENV_FILE@
-Volume=course-git-forgejo-data:/data
-HealthCmd=curl -fsS http://localhost:3000/api/healthz
+# Forgejo listens on the same port inside the pod as on the host, so
+# ROOT_URL (and the clone URLs it generates) work from the host AND from CI
+# jobs running in the runner container.
+Environment=FORGEJO__server__HTTP_PORT=@FORGEJO_HTTP_PORT@
+Environment=FORGEJO__server__ROOT_URL=http://localhost:@FORGEJO_HTTP_PORT@/
+Environment=FORGEJO__server__SSH_PORT=@FORGEJO_SSH_PORT@
+Environment=FORGEJO__server__SSH_LISTEN_PORT=22
+Volume=course-git-forgejo-data.volume:/data
+HealthCmd=curl -fsS http://localhost:@FORGEJO_HTTP_PORT@/api/healthz
 HealthInterval=15s
 HealthRetries=5
 HealthStartPeriod=30s
