@@ -1,6 +1,6 @@
 # Lab 03 — Inspecting History
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](03-inspecting-history.md) · [Course home](../README.md) · [Next module →](04-undoing-things.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–02 done. You'll reuse the `hellogitworld` mirror from Lab 01 (if you skipped it, do Lab 01 Part 3 first).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -43,7 +43,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — History as a database (CLI)
 
@@ -61,7 +61,7 @@ Answer each question; jot the command you used — that's the real deliverable.
    <sub>(`git shortlog -sn`)</sub>
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Revision syntax gymnastics
 
@@ -93,13 +93,13 @@ Answer each question; jot the command you used — that's the real deliverable.
 
    ```bash
    git branch -a                       # see what exists
-   git log --oneline main..origin/git-flow 2>/dev/null || git log --oneline master..origin/git-flow
+   git log --oneline master..origin/feature_division
    ```
 
-   💡 Older repos use `master` as the default branch name — adjust as needed. The `A..B` output reads as "commits B has that A doesn't".
+   💡 `hellogitworld` is an older repo whose default branch is `master`, not `main` — in your own repos you'd write `main..origin/<branch>`. The `A..B` output reads as "commits B has that A doesn't": here, the work on `feature_division` that never landed on `master`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Blame: find the why
 
@@ -124,7 +124,7 @@ Answer each question; jot the command you used — that's the real deliverable.
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Track A: the same questions on GitHub
 
@@ -136,7 +136,7 @@ On https://github.com/githubtraining/hellogitworld :
 4. **Insights → Contributors** → compare against your `git shortlog -sn`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — Track B: the same questions on Forgejo
 
@@ -150,7 +150,7 @@ On http://localhost:1920/coursemaster/hellogitworld :
 ✅ Three interfaces — CLI, GitHub, Forgejo — one history, identical hashes everywhere. The data *is* the repo; the platforms are lenses.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -175,10 +175,8 @@ On http://localhost:1920/coursemaster/hellogitworld :
 
 [← Theory](03-inspecting-history.md) · [Next module: Undoing Things →](04-undoing-things.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

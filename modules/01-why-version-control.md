@@ -1,6 +1,6 @@
 # Module 01 — Why Version Control?
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](00-course-setup.md) · [Course home](../README.md) · [Lab](01-why-version-control-lab.md) · [Next →](02-git-fundamentals.md)
 
@@ -13,6 +13,9 @@ Before learning *how* Git works, it pays to understand *why* it exists — what 
 - [Learning objectives](#learning-objectives)
 - [1. The problem: humans, time, and change](#1-the-problem-humans-time-and-change)
 - [2. Three generations of version control](#2-three-generations-of-version-control)
+  - [Generation 1 — local (RCS, 1982)](#generation-1--local-rcs-1982)
+  - [Generation 2 — centralized (CVS 1990, Subversion 2000, Perforce)](#generation-2--centralized-cvs-1990-subversion-2000-perforce)
+  - [Generation 3 — distributed (Git, Mercurial — both 2005)](#generation-3--distributed-git-mercurial--both-2005)
 - [3. Deltas vs snapshots — the storage insight](#3-deltas-vs-snapshots--the-storage-insight)
 - [4. So what is a "repository", precisely?](#4-so-what-is-a-repository-precisely)
 - [5. What version control is *not*](#5-what-version-control-is-not)
@@ -29,7 +32,7 @@ After this module you can:
 5. Place forges (GitHub, Forgejo, GitLab…) correctly in the picture: services *around* Git, not part of it.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -61,7 +64,7 @@ A **version control system (VCS)** is a database of change. It records *snapshot
 5. **Automation hooks.** A precise record of "what changed" is the trigger point for tests, builds, and deployments. (Modules 12–13.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Three generations of version control
 
@@ -115,7 +118,7 @@ Note the crucial subtlety: teams still *usually* designate one repository as the
 The trigger for Git's birth is good lore: the Linux kernel had used a proprietary DVCS, BitKeeper, whose free licensing was revoked in April 2005. Linus Torvalds wrote the first version of Git in about two weeks, with explicit design goals: speed, strong integrity guarantees, full distribution, and the ability to handle a project the size of the kernel. Mercurial was born the same month from the same trigger; it's a fine system, but network effects (and GitHub) made Git the overwhelming standard — which is why this course is Git-focused.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Deltas vs snapshots — the storage insight
 
@@ -138,7 +141,7 @@ What makes that affordable is **content addressing**: every piece of content Git
 Content addressing buys a second, underrated property: **integrity**. Every object's name is its checksum, and commits include the hash of their tree and of their parent commits. Change one byte anywhere in history and every subsequent identifier changes. Corruption — accidental or malicious — cannot hide. This hash-chaining is also exactly why "rewriting history" (Module 09) creates *new* commits rather than editing old ones.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. So what is a "repository", precisely?
 
@@ -154,10 +157,10 @@ Vocabulary you'll use every day from now on:
 | **Remote** | Another repository (usually on a forge) your repo knows how to exchange commits with. |
 | **Forge** | A web platform around hosted repos: GitHub, Forgejo, GitLab… adds accounts, browsing, PRs, issues, CI. |
 
-The forge distinction deserves repeating, because the lab will make you *feel* it: when you push the same repository to both GitHub and your Forgejo, the Git parts are byte-for-byte identical. Pull requests, issues, stars, Actions — those live in the forge's own database, *outside* Git. Your Forgejo instance proves it: tear it down with `--volumes` and the forge data is gone, but every clone still holds the entire Git history.
+The forge distinction deserves repeating, because the lab will make you *feel* it: when you push the same repository to both GitHub and your Forgejo, the Git parts are byte-for-byte identical. Pull requests, issues, stars, Actions — those live in the forge's own database, *outside* Git. Your Forgejo instance proves it: remove it with `./scripts/uninstall.sh --purge` and the forge data is gone, but every clone still holds the entire Git history.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. What version control is *not*
 
@@ -169,7 +172,7 @@ Calibrate expectations before the hands-on modules:
 - **Not magic merge resolution.** Git merges text mechanically and asks a human when changes overlap (Modules 05 and 10 make you good at that conversation).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -183,10 +186,8 @@ Calibrate expectations before the hands-on modules:
 
 [← Previous](00-course-setup.md) · [Next module: Git Fundamentals →](02-git-fundamentals.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

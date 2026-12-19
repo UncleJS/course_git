@@ -1,6 +1,6 @@
 # Git Cheatsheet — Course Command Reference
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 Every command taught in this course, grouped by topic, with the module where it is covered in depth. Flags shown are the ones the course teaches — see `git help <command>` for the full set.
 
@@ -25,7 +25,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 - [Large files & maintenance *(Module 15)*](#large-files--maintenance-module-15)
 - [Signing & security *(Module 16)*](#signing--security-module-16)
 - [Internals & plumbing *(Module 17)*](#internals--plumbing-module-17)
-- [Course lab-environment scripts *(Module 00; details in [scripts/README.md](scripts/README.md))*](#course-lab-environment-scripts-module-00-details-in-scriptsreadmemdscriptsreadmemd)
+- [Course lab-environment scripts *(Module 00)*](#course-lab-environment-scripts-module-00)
 
 ## Setup & configuration *(Modules 00, 02)*
 
@@ -36,6 +36,8 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git config --global user.email "<email>"` | Set the author email recorded in commits. |
 | `git config --global init.defaultBranch main` | Make new repositories start on `main`. |
 | `git config --global core.editor "<editor>"` | Editor used for commit messages, interactive rebase, etc. |
+| `git config --global pull.rebase true` | How `git pull` reconciles diverged branches: rebase (course default; Module 06). `false` = merge. |
+| `git config --global pull.ff only` | Alternative: `git pull` only fast-forwards and refuses on divergence. |
 | `git config --list --show-origin` | Show all effective config values and which file each comes from. |
 | `git config --global alias.<name> "<command>"` | Create a shorthand alias (e.g., `alias.st status`). |
 | `git help <command>` / `git <command> --help` | Open the full manual page for a command. |
@@ -44,7 +46,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `ssh -T -p 1921 git@localhost` | Test SSH authentication to the local Forgejo. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Creating & snapshotting *(Module 02)*
 
@@ -65,7 +67,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git check-ignore -v <path>` | Explain which ignore rule matches a path. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Inspecting history *(Module 03)*
 
@@ -83,14 +85,16 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git diff` | Working tree vs index (what you *could* stage). |
 | `git diff --staged` | Index vs HEAD (what you *would* commit). |
 | `git diff <A> <B>` | Difference between any two commits/branches. |
+| `git diff <A>...<B>` | Changes on B since it diverged from A (what a PR/compare view shows). |
 | `git diff --word-diff` | Word-level instead of line-level diff. |
 | `git show <rev>` | Show a commit's metadata and patch (also works on tags/blobs). |
 | `git blame <file>` | Who last changed each line, in which commit. |
+| `git blame -L <start>,<end> <file>` | Blame only a range of lines. |
 | `git shortlog -sn` | Commit counts per author. |
 | Revision syntax: `HEAD~2`, `HEAD^`, `main@{yesterday}`, `:/text` | Address commits relative to others, by reflog time, or by message. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Undoing & recovering *(Module 04)*
 
@@ -98,21 +102,25 @@ Every command taught in this course, grouped by topic, with the module where it 
 |---------|-------------|
 | `git restore <file>` | ⚠️ Discard working-tree changes to a file (from index). |
 | `git restore --staged <file>` | Unstage a file (index ← HEAD); working tree untouched. |
+| `git restore --staged --worktree <file>` | ⚠️ Reset a file in both index and working tree to HEAD. |
 | `git restore --source <rev> <file>` | Bring back a file's content from any commit. |
+| `git commit --amend` | Replace the last *unpushed* commit (fix message or add a forgotten file). |
 | `git reset --soft <rev>` | Move HEAD/branch; keep index and working tree. |
 | `git reset --mixed <rev>` *(default)* | Move HEAD/branch and reset index; keep working tree. |
 | `git reset --hard <rev>` | ⚠️ Move HEAD/branch, reset index *and* working tree. |
 | `git revert <rev>` | Make a *new* commit that undoes an old one — history-safe. |
 | `git revert -m 1 <merge>` | Revert a merge commit, keeping mainline parent 1. |
 | `git stash` / `git stash push -m "<msg>"` | Shelve uncommitted changes onto the stash stack. |
+| `git stash -u` | Stash including untracked files. |
 | `git stash list` / `git stash show -p` | List stashes / show a stash's diff. |
 | `git stash pop` / `git stash apply` | Re-apply latest stash (pop also drops it). |
-| `git stash drop` / `git stash clear` | ⚠️ Delete one / all stashes. |
+| `git stash branch <name>` | Create a branch where the stash was made and apply it there. |
+| `git stash drop` / `git stash clear` | ⚠️ Delete one / all stashes (a dropped stash's printed hash can be re-applied until gc). |
 | `git reflog` | Journal of every place HEAD has been — your safety net. |
 | `git clean -nd` / `git clean -fd` | Preview / ⚠️ delete untracked files and dirs. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Branching & merging *(Module 05)*
 
@@ -127,13 +135,19 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git branch -m <old> <new>` | Rename a branch. |
 | `git merge <branch>` | Merge a branch into the current one (FF or 3-way). |
 | `git merge --no-ff <branch>` | Force a merge commit even when fast-forward is possible. |
+| `git merge --ff-only <branch>` | Merge only if it's a fast-forward; fail otherwise. |
 | `git merge --abort` | Bail out of a conflicted merge, restoring pre-merge state. |
 | `git merge --squash <branch>` | Stage the branch's combined changes as one pending commit. |
+| `git restore --ours/--theirs <path>` | During a conflict: take one side of a file wholesale (then `git add`). |
+| `git diff --cached --check` | Before committing a merge: find leftover conflict markers in what you staged. |
+| `git log --merge -p` | During a conflict: the commits from both sides that touch the conflicted files. |
+| `git config --global merge.conflictStyle zdiff3` | Show the base version in conflict markers too. |
 | `git mergetool` | Launch a configured visual conflict-resolution tool. |
 | `git branch --merged` / `--no-merged` | Which branches are already / not yet merged into HEAD. |
+| `git rev-parse <branch>` | The commit a branch points at (works with loose refs, `packed-refs` and reftable). |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Remotes & synchronization *(Module 06)*
 
@@ -144,19 +158,24 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git remote -v` | List remotes and their URLs. |
 | `git remote add <name> <url>` | Add another remote (labs use both `github` and `forgejo`). |
 | `git remote set-url <name> <url>` | Change a remote's URL. |
+| `git remote set-url --add --push <name> <url>` | Add a push URL; once set, only the listed push URLs are pushed to. |
+| `git remote rename <old> <new>` | Rename a remote (and its tracking refs). |
+| `git remote show <name>` | Remote details: URLs, branches, upstream pairings. |
 | `git remote remove <name>` | Remove a remote. |
 | `git fetch <remote>` | Download new commits/refs; touch nothing local. |
 | `git fetch --all --prune` | Fetch every remote, dropping deleted remote branches. |
-| `git pull` | `fetch` + integrate (merge by default) into current branch. |
-| `git pull --rebase` | `fetch` + rebase your local commits on top — linear history. |
+| `git pull` | `fetch` + integrate into the current branch. On diverged branches Git refuses until `pull.rebase` or `pull.ff` is set ("Need to specify how to reconcile divergent branches"). |
+| `git pull --rebase` / `--no-rebase` / `--ff-only` | One-off choice: rebase your local commits on top / merge / fast-forward only. |
 | `git push <remote> <branch>` | Upload commits to a remote branch. |
 | `git push -u <remote> <branch>` | Push and set the upstream tracking relationship. |
 | `git push --force-with-lease` | ⚠️ Force-push, but refuse if the remote moved since you fetched. |
+| `git push --force-with-lease --force-if-includes` | ⚠️ Same, and also refuse if you never integrated the remote's commits (guards against background fetches). |
 | `git push <remote> --delete <branch>` | Delete a remote branch. |
 | `git branch -vv` | Show local branches with upstream and ahead/behind counts. |
+| `git branch -u <remote>/<branch>` / `--unset-upstream` | Set / remove the current branch's upstream. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Collaboration *(Module 07)*
 
@@ -169,7 +188,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 | Platform concepts | Forks, pull/merge requests, reviews, draft PRs, protected branches, CODEOWNERS. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Tags & releases *(Module 08)*
 
@@ -179,13 +198,16 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git tag <name>` | Lightweight tag — a bare pointer to a commit. |
 | `git tag -a <name> -m "<msg>"` | Annotated tag — full object with tagger, date, message. |
 | `git tag -a <name> <rev>` | Tag an older commit retroactively. |
-| `git push <remote> <tag>` / `--tags` | Tags are not pushed by default — push explicitly. |
+| `git push <remote> <tag>` / `--tags` | Tags are not pushed by default — push explicitly (`--tags` also sends lightweight tags). |
+| `git push --follow-tags` | Push the branch plus annotated tags reachable from it. |
+| `git config --global push.followTags true` | Make every push behave like `--follow-tags`. |
 | `git tag -d <name>` | Delete a local tag. |
 | `git push <remote> --delete <tag>` | ⚠️ Delete a remote tag. |
-| `git describe --tags` | Name the current commit relative to the nearest tag. |
+| `git describe` / `git describe --tags` | Name the current commit relative to the nearest annotated tag / any tag (incl. lightweight). |
+| `git describe --tags --dirty` | Same, with `-dirty` appended if there are uncommitted changes. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Rewriting history *(Module 09)*
 
@@ -203,42 +225,42 @@ Every command taught in this course, grouped by topic, with the module where it 
 | **Golden rule** | Never rebase commits that others may have built on. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Advanced merging & cherry-picking *(Module 10)*
 
 | Command | Description |
 |---------|-------------|
 | `git cherry-pick <rev>` | Apply one commit's change as a new commit here. |
-| `git cherry-pick <A>..<B>` | Cherry-pick a range. |
+| `git cherry-pick <A>..<B>` | Cherry-pick a range — commits after A up to B (A itself excluded; use `<A>^..<B>` to include it). |
 | `git cherry-pick -x <rev>` | Append "(cherry picked from …)" provenance to the message. |
 | `git merge -X ours` / `-X theirs` | Auto-resolve *conflicting hunks only* toward a side. |
 | `git merge -s ours <branch>` | ⚠️ Record a merge but take *none* of their changes. |
 | `git config rerere.enabled true` | Record/replay conflict resolutions (rerere). |
-| `git checkout --ours/--theirs <path>` | During conflict: take one side of a file wholesale. |
-| `git diff --check` | Find leftover conflict markers. |
+| `git restore --ours/--theirs <path>` | During conflict: take one side of a file wholesale (older spelling: `git checkout --ours/--theirs`). |
+| `git diff --check` / `git diff --cached --check` | Find leftover conflict markers / whitespace errors in the working tree / staged changes. |
 | `git merge-base <A> <B>` | The common ancestor commit two branches merge from. |
-| `git range-diff <old> <new>` | Compare two versions of a patch series. |
+| `git range-diff <base> <old-tip> <new-tip>` | Compare two versions of a patch series (also: `git range-diff <old-tip>...<new-tip>`). |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Debugging *(Module 11)*
 
 | Command | Description |
 |---------|-------------|
 | `git bisect start` / `bad` / `good <rev>` | Binary-search history for the commit that broke things. |
-| `git bisect run <script>` | Automate bisect with a test script (exit 0 = good). |
+| `git bisect run <script>` | Automate bisect with a test script: exit 0 = good, 125 = skip (can't test), 1–127 except 125 = bad; 128+ aborts. |
 | `git bisect reset` | End the bisect session, return to where you were. |
 | `git log -S "<string>"` | Pickaxe: commits that add/remove a string. |
-| `git log -G "<regex>"` | Commits whose patch matches a regex. |
+| `git log -G "<regex>"` | Commits whose patch has an added or removed line matching a regex. |
 | `git log -L <start>,<end>:<file>` | History of a specific line range. |
 | `git grep "<pattern>" <rev>` | Search file contents at any commit. |
 | `git blame -w -C <file>` | Blame ignoring whitespace, following copied code. |
-| `git fsck --lost-found` | Find dangling (unreferenced) objects — recover lost work. |
+| `git fsck --lost-found` | Find dangling objects (implies `--no-reflogs`, so commits held only by the reflog count as lost too) — recover lost work. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Hooks & automation *(Module 12)*
 
@@ -251,7 +273,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git commit --no-verify` | ⚠️ Skip client-side hooks (server hooks can't be skipped). |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## CI/CD *(Module 13)*
 
@@ -260,10 +282,13 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `.github/workflows/*.yml` | GitHub Actions workflow definitions. |
 | `.forgejo/workflows/*.yml` | Forgejo Actions workflows (same YAML dialect). |
 | `on: push` / `on: pull_request` | Events that trigger a workflow. |
+| `on: workflow_dispatch` | Allow starting a workflow by hand from the forge UI. |
+| `runs-on: <label>` | Picks the runner by label; a Forgejo job only runs if a registered runner offers that label. |
+| Required status checks | Branch-protection setting: a PR can't merge until the named CI jobs pass. |
 | Runner registration | `forgejo-runner register` connects the course's runner container to your forge. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Submodules, subtrees & monorepos *(Module 14)*
 
@@ -272,7 +297,9 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git submodule add <url> <path>` | Embed another repo at a pinned commit. |
 | `git submodule update --init --recursive` | Clone/checkout all submodules to their pinned commits. |
 | `git clone --recurse-submodules <url>` | Clone with submodules in one step. |
+| `git submodule update --remote` | Move submodules to the latest commit of their tracked branch (then commit the new pin). |
 | `git submodule status` | Pinned commit and state of each submodule. |
+| `git submodule deinit <path>` | Unregister a submodule and empty its working tree (before `git rm <path>`). |
 | `git submodule foreach '<cmd>'` | Run a command inside each submodule. |
 | `git subtree add --prefix <dir> <url> <ref> --squash` | Vendor a repo *into* your history instead. |
 | `git subtree pull/push --prefix <dir> <url> <ref>` | Sync a subtree with its upstream. |
@@ -280,7 +307,7 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git clone --filter=blob:none <url>` | Partial clone — fetch blobs lazily on demand. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Large files & maintenance *(Module 15)*
 
@@ -292,11 +319,12 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git lfs migrate import --include="*.bin"` | ⚠️ Rewrite history moving past blobs into LFS. |
 | `git gc` / `git gc --aggressive` | Pack loose objects, prune garbage. |
 | `git maintenance start` | Enable scheduled background maintenance. |
+| `git maintenance unregister` | Remove the repo from scheduled maintenance. |
 | `git count-objects -vH` | Repository object/pack size statistics. |
 | `git filter-repo` *(external tool)* | ⚠️ Rewrite history at scale (remove secrets/large files). |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Signing & security *(Module 16)*
 
@@ -308,10 +336,11 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `git commit -S` / `git tag -s <name> -m "<msg>"` | Sign one commit / create a signed tag. |
 | `git log --show-signature` / `git verify-commit <rev>` | Verify signatures locally. |
 | `git verify-tag <tag>` | Verify a signed tag. |
+| `git config --global gpg.ssh.allowedSignersFile <file>` | Trusted SSH signing keys; required for verifying SSH signatures locally. |
 | Platform concepts | Verified badges, allowed-signers, protected branches, secret scanning, key rotation after a leak. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Internals & plumbing *(Module 17)*
 
@@ -331,26 +360,30 @@ Every command taught in this course, grouped by topic, with the module where it 
 | `.gitattributes` | Per-path rules: line endings, diff drivers, LFS, export-ignore. |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-## Course lab-environment scripts *(Module 00; details in [scripts/README.md](scripts/README.md))*
+## Course lab-environment scripts *(Module 00)*
+
+Run these from the course root (your clone of this repository). Every option and failure mode is documented in [scripts/README.md](scripts/README.md).
 
 | Script | Description |
 |--------|-------------|
 | `scripts/install.sh` | Install Quadlet units, create named volumes, pull images, write `.env`. |
+| `scripts/install.sh --with-runner` | Also install the Forgejo Actions runner (needed from Module 13). |
 | `scripts/build.sh` | Pull/refresh images and validate the Quadlet units. |
 | `scripts/rebuild.sh` | Build, then restart the running stack. |
 | `scripts/start.sh` | Start the pod; wait until Forgejo answers on port 1920. |
 | `scripts/stop.sh` | Stop the pod; all data persists in named volumes. |
 | `scripts/restart.sh` | Stop + start with a health wait. |
-| `scripts/teardown.sh` | ⚠️ Remove units and pod; optionally volumes (`--volumes`) and images (`--images`). |
+| `scripts/uninstall.sh` | Stop the services; remove containers, pod and images. Keeps the data volumes and the Quadlet unit files. |
+| `scripts/uninstall.sh --purge` | ⚠️ Also delete the named volumes — all forge data. |
+| `scripts/uninstall.sh --remove-quadlets` | Also remove the unit files from `~/.config/containers/systemd/`. |
+| `scripts/uninstall.sh --yes` | Skip the confirmation prompt (combine with the flags above). |
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

@@ -1,6 +1,6 @@
 # Lab 01 — Why Version Control?
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](01-why-version-control.md) · [Course home](../README.md) · [Next module →](02-git-fundamentals.md)
 
@@ -20,7 +20,7 @@
 - Lab 00 completed: Forgejo running on http://localhost:1920, SSH working for both platforms.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -51,7 +51,7 @@ Feel the pain first.
 3. Keep this directory; you'll convert it to a real repository in Lab 02.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Reading real history (Track A: GitHub)
 
@@ -63,7 +63,7 @@ Explore a mature project's history *without cloning anything* — forges render 
 4. Click **Insights → Contributors**. Thousands of people; this coordination is the distributed model at work.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Your forge can *mirror* (Track B: Forgejo)
 
@@ -88,7 +88,7 @@ Now do something GitHub can't do for you: pull a complete, self-updating copy of
    ✅ You now hold the complete history in three places (GitHub, your Forgejo, your clone) — and no place is architecturally special.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Spot the forge layer (both tracks)
 
@@ -103,7 +103,7 @@ For the same `hellogitworld` project, compare what each platform shows:
 Write down (really — one sentence each): which features you used today are **Git**, and which are **forge**?
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -112,7 +112,7 @@ Write down (really — one sentence each): which features you used today are **G
 1. Name three questions the copy-and-rename scheme in Part 1 cannot answer that a VCS answers trivially.
 2. In a centralized VCS, what happens to the team's ability to view history when the server is unreachable? And in Git?
 3. Your Forgejo mirror of `hellogitworld` contains the project's full history. Where did that history come from — GitHub's database, or the Git repository data itself?
-4. Why are issues and pull requests *not* part of what got mirrored by `git clone`?
+4. Your Part 3 migration used the **Git** migration type. Why did it bring over every commit but none of GitHub's issues or pull requests?
 5. True or false: deleting the GitHub copy of a project with 50 active clones destroys the project's history.
 
 <details>
@@ -121,17 +121,15 @@ Write down (really — one sentence each): which features you used today are **G
 1. What exactly changed and why; who changed it and when; which version is authoritative (also: how to merge concurrent edits).
 2. Centralized: history lives only on the server, so it's unavailable (and commits are impossible). Git: the full history is in every clone — everything except sync keeps working.
 3. From the Git repository data itself — commits, authors, messages are stored in the repo, which any party can copy in full.
-4. They are forge features stored in the platform's own database, outside the Git object store; `git clone` transfers only Git data.
+4. Issues and pull requests are forge features stored in the platform's own database, outside the Git object store. A Git-type migration (like `git clone`) transfers only Git data. (Forgejo's *GitHub*-type migration can additionally copy issues and PRs, but it does that through GitHub's web API — forge-to-forge, not through Git.)
 5. False — any of the 50 clones contains the complete history and could seed a new hub.
 
 </details>
 
 [← Theory](01-why-version-control.md) · [Next module: Git Fundamentals →](02-git-fundamentals.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

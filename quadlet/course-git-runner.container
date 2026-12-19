@@ -1,32 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
 # course-git-runner.container — Forgejo Actions runner (Module 13, opt-in).
 #
 # TEMPLATE — installed (with @TOKENS@ substituted) by scripts/install.sh
-# when called with --with-runner (or by a later install run).
+# only when called with --with-runner. Once installed, later install.sh and
+# rebuild.sh runs keep it up to date.
 #
-# The runner is NOT wanted by the pod unit: it only starts when you start it
-# explicitly, because it must first be registered against your forge
-# (Module 13 lab walks through `forgejo-runner register`).
+# The runner has no [Install] section and is NOT wanted by the pod unit: it
+# only starts when you start it explicitly
+# (systemctl --user start course-git-runner), because it must first be
+# registered against your forge (the Module 13 lab walks through
+# `forgejo-runner register`).
+#
+# That is why it joins the pod with PodmanArgs=--pod=... plus BindsTo= below
+# instead of Pod=course-git-pod.pod: for every container with Pod=, Quadlet
+# makes the pod service Want= it, which would start the runner with the pod.
+#
+# Image: built locally from containers/runner/Containerfile by
+# course-git-runner.build (upstream runner + nodejs, curl, git, bash).
 #
 # Executor: the course registers the runner with a `local:host` label so jobs
 # run with the runner container's own shell — no nested containers, which
-# keeps the rootless setup simple.
+# keeps the rootless setup simple. Forgejo is reachable from jobs at
+# http://localhost:@FORGEJO_HTTP_PORT@ (same pod, same port as on the host).
+#
+# No EnvironmentFile= on purpose: .env holds Forgejo's settings and secret
+# key, which CI jobs running in this container must not see.
 
 [Unit]
 Description=Forgejo Actions runner (course lab, opt-in)
 Requires=course-git-forgejo.service
 After=course-git-forgejo.service
+BindsTo=course-git-pod-pod.service
+After=course-git-pod-pod.service
 
 [Container]
 ContainerName=course-git-runner
-Image=@RUNNER_IMAGE@
-Pod=course-git-pod.pod
-EnvironmentFile=@ENV_FILE@
-Volume=course-git-runner-data:/data
+Image=course-git-runner.build
+PodmanArgs=--pod=course-git-pod
+Label=io.unclejs.project=course-git
+Volume=course-git-runner-data.volume:/data
 WorkingDir=/data
-Exec=sh -c 'while [ ! -f /data/.runner ]; do echo "waiting for registration (see Module 13 lab)"; sleep 10; done; exec forgejo-runner daemon'
+# The wait loop traps TERM/INT and sleeps in the background, so
+# `systemctl --user stop` ends it at once instead of after the stop timeout.
+# "$$!" is systemd's escape for the shell's "$!".
+Exec=sh -c 'trap "exit 0" TERM INT; while [ ! -f /data/.runner ]; do echo "waiting for registration (see Module 13 lab)"; sleep 10 & wait $$!; done; exec forgejo-runner daemon'
 
 [Service]
 Restart=on-failure
-
-[Install]
-WantedBy=default.target
+TimeoutStartSec=600

@@ -1,6 +1,6 @@
 # Module 08 — Tags & Releases
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](07-collaboration-workflows.md) · [Course home](../README.md) · [Lab](08-tags-releases-lab.md) · [Next →](09-rewriting-history.md)
 
@@ -12,8 +12,11 @@ Branches move; **tags don't**. A tag is a permanent, human-readable name for one
 
 - [Learning objectives](#learning-objectives)
 - [1. Two kinds of tags](#1-two-kinds-of-tags)
+  - [Lightweight — a bookmark](#lightweight--a-bookmark)
+  - [Annotated — a record](#annotated--a-record)
 - [2. Tags and remotes — the gotcha everyone hits](#2-tags-and-remotes--the-gotcha-everyone-hits)
 - [3. Semantic versioning — naming with meaning](#3-semantic-versioning--naming-with-meaning)
+  - [`git describe` — "which release is this build from?"](#git-describe--which-release-is-this-build-from)
 - [4. Releases — the forge layer on top of tags](#4-releases--the-forge-layer-on-top-of-tags)
 - [Summary](#summary)
 
@@ -28,7 +31,7 @@ After this module you can:
 5. Publish releases with notes and artifacts on GitHub and Forgejo, and use `git describe` to locate any build in history.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -62,7 +65,7 @@ git tag -d checkpoint-before-refactor        # delete (locally)
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Tags and remotes — the gotcha everyone hits
 
@@ -80,7 +83,7 @@ git push github --delete v1.4.0  # ⚠️ remove a published tag
 Deleting/moving a *published* tag deserves the ⚠️: anyone who already fetched `v1.4.0` keeps their old one — fetches don't update changed tags by default. A moved release tag means two people's "v1.4.0" disagree, the worst kind of confusion. Policy: **published release tags are immutable**; botched a release, tag `v1.4.1`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Semantic versioning — naming with meaning
 
@@ -92,7 +95,7 @@ Tag names are free-form, but the ecosystem standard is [SemVer](https://semver.o
 | **MINOR** | new features, backward compatible | `v1.9.2 → v1.10.0` |
 | **PATCH** | bug fixes only | `v1.9.2 → v1.9.3` |
 
-Pre-releases append a hyphen: `v2.0.0-rc.1`, `v2.0.0-beta.2` — both forges sort and label these correctly. The contract works in reverse, too: a user seeing `1.9.2 → 1.10.0` *knows* their integration won't break. Versioning is communication.
+Pre-releases append a hyphen: `v2.0.0-rc.1`, `v2.0.0-beta.2`. The forges do **not** infer anything from that suffix: on both GitHub and Forgejo, marking a release as a pre-release is a checkbox you tick when you create the release (*Set as a pre-release* / *Mark as pre-release*). The contract works in reverse, too: a user seeing `1.9.2 → 1.10.0` *knows* their integration won't break. Versioning is communication.
 
 ### `git describe` — "which release is this build from?"
 
@@ -101,10 +104,12 @@ git describe --tags
 # v1.4.0-14-g2a7f3b1  →  14 commits after v1.4.0, at commit 2a7f3b1
 ```
 
+Plain `git describe` considers only **annotated** tags — one more reason release tags should be annotated. `--tags` also considers lightweight tags, so a stray `checkpoint-before-refactor` can win if it is the nearest tag.
+
 Embed that string in builds (`--dirty` appends a marker for uncommitted changes) and any binary in the wild can be traced to its exact commit. On a tagged commit it prints just the tag — the classic "is this an official release?" check.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Releases — the forge layer on top of tags
 
@@ -115,7 +120,7 @@ A **release** is a forge object attached to a tag: rendered release notes, downl
 | Create | Releases → *Draft a new release* (pick/create tag) | Releases → *New Release* (pick/create tag) |
 | Notes | Markdown + *auto-generate from PRs* | Markdown |
 | Artifacts | upload binaries; auto source tar/zip | same |
-| Pre-release flag | ✓ | ✓ |
+| Pre-release flag | ✓ (checkbox) | ✓ (checkbox) |
 | Automation | Actions on tag push (Module 13) | Actions on tag push (Module 13) |
 
 The standard automation pattern (you'll build it in Module 13): pushing a tag matching `v*` triggers CI to test, build, and publish the release with artifacts — so a release becomes a single `git push github v2.0.0`.
@@ -130,7 +135,7 @@ flowchart LR
 A note on **release branches**: shipping from `main` plus tags covers most teams. Maintaining *several* supported versions at once (a 1.x and a 2.x receiving fixes) adds long-lived `release/1.x` branches with cherry-picked fixes — machinery that belongs to GitFlow contexts (Module 07) and cherry-picking (Module 10).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -144,10 +149,8 @@ A note on **release branches**: shipping from `main` plus tags covers most teams
 
 [← Previous](07-collaboration-workflows.md) · [Next module: Rewriting History →](09-rewriting-history.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

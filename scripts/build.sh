@@ -1,20 +1,33 @@
 #!/usr/bin/env bash
-# build.sh — refresh images and validate the installed Quadlet units.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
+# build.sh — validate the installed Quadlet units, refresh the pulled images
+# and (re)build the course runner image.
 # See scripts/README.md for full documentation.
 
-. "$(dirname "$0")/lib.sh"
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${SCRIPT_DIR}/common.sh"
+cd "$REPO_ROOT"
 
 usage() {
     cat <<'EOF'
 Usage: scripts/build.sh [options]
 
-"Build" for this stack means: pull/refresh the container images referenced in
-.env and validate that the installed Quadlet units generate cleanly. (All
-images are upstream; nothing is built from a Containerfile.)
+"Build" for this stack means:
+  1. validate that the installed course-git Quadlet units generate cleanly
+  2. pull the Forgejo image if missing (or always, with --pull-always)
+  3. if the runner is installed (install.sh --with-runner): pull its base
+     image the same way and build localhost/course-git-runner:latest from
+     containers/runner/Containerfile
+
+New images are used once the stack restarts (scripts/rebuild.sh does both).
 
 Options:
   --pull-always   Pull images even if the same tag is already present
-                  (picks up re-tagged upstream updates).
+                  (picks up re-tagged upstream updates); the runner build
+                  also re-pulls its base image.
   --check-only    Validate units only; do not touch images.
   -h, --help      Show this help.
 EOF
@@ -36,35 +49,26 @@ require_user_systemd
 load_env
 
 # -- Validate installed units ----------------------------------------------------
-for unit in "${UNIT_FILES[@]}"; do
+for unit in "${CORE_UNIT_FILES[@]}"; do
     [ -f "${QUADLET_DEST}/${unit}" ] || die "${unit} not installed. Run scripts/install.sh first."
 done
 
-if QB="$(quadlet_bin)"; then
-    info "Validating Quadlet units (${QB} -dryrun -user) ..."
-    if QOUT="$("$QB" -dryrun -user 2>&1)"; then
-        ok "Quadlet validation passed"
-    else
-        printf '%s\n' "$QOUT" >&2
-        die "Quadlet validation failed (full output above)"
-    fi
-else
-    warn "quadlet binary not found; skipping -dryrun validation"
-fi
+info "Validating the installed course-git Quadlet units (-dryrun) ..."
+validate_installed_units || die "Quadlet validation failed (output above)"
+ok "Quadlet validation passed"
 
 [ "$CHECK_ONLY" = "1" ] && { ok "Check-only run complete."; exit 0; }
 
-# -- Pull images -------------------------------------------------------------------
-PULL_ARGS=()
-[ "$PULL_ALWAYS" = "1" ] && PULL_ARGS+=("--policy" "always")
+# -- Images -------------------------------------------------------------------------
+POLICY="missing"
+[ "$PULL_ALWAYS" = "1" ] && POLICY="always"
 
-for image in "$FORGEJO_IMAGE" "$RUNNER_IMAGE"; do
-    if [ "$PULL_ALWAYS" = "0" ] && podman image exists "$image"; then
-        info "Image present: ${image} (use --pull-always to refresh)"
-    else
-        info "Pulling ${image} ..."
-        podman pull "${PULL_ARGS[@]}" "$image"
-    fi
-done
+pull_image "$FORGEJO_IMAGE" "$POLICY"
+if runner_installed; then
+    pull_image "$RUNNER_IMAGE" "$POLICY"
+    build_runner_image "$POLICY"
+else
+    info "Runner not installed; skipping the runner image (install.sh --with-runner adds it)."
+fi
 
 ok "Build complete. If the stack is running, apply updates with scripts/rebuild.sh."

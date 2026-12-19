@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
+# course-git-forgejo-data.volume — named volume holding all Forgejo state
+# (repositories, users, settings, the SQLite database).
+#
+# Installed by scripts/install.sh. Generates
+# course-git-forgejo-data-volume.service, which creates the volume on first
+# use. VolumeName= keeps the volume name used by earlier versions of the
+# course, so existing data is picked up as is.
+#
+# scripts/uninstall.sh keeps this volume unless called with --purge.
+
+[Unit]
+Description=Forgejo data volume (course lab)
+
+[Volume]
+VolumeName=course-git-forgejo-data
+Label=io.unclejs.project=course-git

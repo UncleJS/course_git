@@ -1,6 +1,6 @@
 # Lab 11 — Debugging with Git
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](11-debugging-with-git.md) · [Course home](../README.md) · [Next module →](12-hooks-automation.md)
 
@@ -23,7 +23,7 @@
 - Labs 00–10 done.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -59,7 +59,7 @@ git log --oneline | wc -l        # 41 commits
 Forget you ever saw the number 23. You're now the engineer who only knows: *it used to work*.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Manual bisect
 
@@ -67,7 +67,7 @@ Forget you ever saw the number 23. You're now the engineer who only knows: *it u
 
    ```bash
    ./calc.sh 2 2                                    # broken now
-   git stash -u 2>/dev/null; git switch --detach $(git rev-list --max-parents=0 HEAD)
+   git switch --detach $(git rev-list --max-parents=0 HEAD)
    ./calc.sh 2 2                                    # 4 — the first commit was good
    git switch main
    ```
@@ -96,7 +96,7 @@ Forget you ever saw the number 23. You're now the engineer who only knows: *it u
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — `bisect run` — the one-liner conviction
 
@@ -135,7 +135,7 @@ Forget you ever saw the number 23. You're now the engineer who only knows: *it u
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — The pickaxe
 
@@ -145,14 +145,17 @@ Forget you ever saw the number 23. You're now the engineer who only knows: *it u
    git log -S '$1 - $2' --oneline           # two commits: the bug arriving, the fix removing it
    ```
 
-2. `-S` vs `-G` — feel the difference. Make a commit that merely *moves* a line:
+2. `-S` vs `-G` — feel the difference. Make a commit that merely *moves* a line (the comment goes below the code):
 
    ```bash
-   printf '#!/usr/bin/env bash\n# adds its two arguments\necho $(( $1 + $2 ))\n# moved comment\n' > calc.sh
+   printf '#!/usr/bin/env bash\necho $(( $1 + $2 ))\n# adds its two arguments\n' > calc.sh
+   git diff                                        # "-# adds its two arguments" … "+# adds its two arguments"
    git add . && git commit -m "Shuffle comments"
-   git log -S 'echo $(( $1 + $2 ))' --oneline    # does NOT include the shuffle (count unchanged)
-   git log -G 'echo' --oneline | head -5          # DOES include it (patch matched)
+   git log -S '# adds its two arguments' --oneline # only the initial commit: the count in calc.sh didn't change
+   git log -G 'adds its two' --oneline             # the initial commit AND "Shuffle comments": the diff has -/+ lines matching
    ```
+
+   (Pick the moved line from `git diff`: Git shows the *comment* moving past the `echo` line, not the other way round, so the comment is what `-G` can see.)
 
 3. Leak-hunt drill across all branches:
 
@@ -166,18 +169,18 @@ Forget you ever saw the number 23. You're now the engineer who only knows: *it u
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — Line and function history
 
 ```bash
-git log -L 3,3:calc.sh                 # every change ever made to line 3's region
+git log -L '/^echo/,+1:calc.sh'        # every change ever made to the echo line
 ```
 
-Read the output bottom-up: the original addition, the sabotage, the fix, the shuffle — each as a patch with its commit. For real codebases, the function form (`git log -L :funcName:file.js`) does this per function.
+The range is resolved against the **current** file, then traced back through history. Read the output bottom-up: the original addition, the sabotage (maintenance 23), the fix — each as a patch with its commit. The shuffle is *not* there: that commit moved the comment, not this line. (`git log -L 3,3:calc.sh` would follow today's line 3 — now the comment — which is why a regex range is safer than a line number.) For real codebases, the function form (`git log -L :funcName:file.js`) does this per function.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — Blame through noise
 
@@ -203,7 +206,7 @@ Read the output bottom-up: the original addition, the sabotage, the fix, the shu
    **Track A / Track B:** open `notes.md` → Blame in both UIs — GitHub and Forgejo both honor `.git-blame-ignore-revs`, hiding the noise commit from the annotations.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 7 — `fsck`: beneath the reflog
 
@@ -218,7 +221,7 @@ git show <blob-hash>                       # your "lost" content, exhumed
 💡 Also try `git fsck --lost-found` after the whole lab — the deleted `old-experiment` branch's commits appear as dangling commits. Nothing committed truly dies until GC.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -226,7 +229,7 @@ git show <blob-hash>                       # your "lost" content, exhumed
 
 1. Roughly how many bisect steps would a 10,000-commit range need?
 2. In `bisect run`, why must an unbuildable commit exit 125 rather than 1?
-3. A commit moved a function to another file without changing it. Which finds it — `-S funcName` or `-G funcName` — and why?
+3. A commit moved a function without changing it. Which finds that commit — `-S funcName` or `-G funcName` — (a) if the function moved within the same file, (b) if it moved to another file?
 4. What does `.git-blame-ignore-revs` change, and where besides your CLI does it take effect?
 5. Why could `fsck` find the staged-but-never-committed `ghost.txt` content?
 
@@ -235,7 +238,7 @@ git show <blob-hash>                       # your "lost" content, exhumed
 
 1. ~⌈log₂ 10000⌉ = 14 tests.
 2. Exit 1 would label the commit *bad*, corrupting the search; 125 tells bisect "untestable — pick a neighbor instead".
-3. `-G` — the patch text contains the name (removed in one file, added in the other). `-S` sees the total occurrence count unchanged and stays silent (unless the move crossed the search scope).
+3. (a) Only `-G`: the patch has `-`/`+` lines containing the name, but the occurrence count *in that file* is unchanged, so `-S` stays silent — exactly the Part 4 shuffle. (b) Both: `-G` matches the patch lines, and `-S` compares counts per file, so one file losing an occurrence and another gaining one counts as a change for each.
 4. Blame skips the listed commits and attributes lines to the changes beneath them; GitHub's and Forgejo's blame views honor the same file.
 5. `git add` writes the content into the object database as a blob immediately; un-staging abandons the object but doesn't delete it, so fsck finds it dangling.
 
@@ -243,10 +246,8 @@ git show <blob-hash>                       # your "lost" content, exhumed
 
 [← Theory](11-debugging-with-git.md) · [Next module: Hooks & Automation →](12-hooks-automation.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

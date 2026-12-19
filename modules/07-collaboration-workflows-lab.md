@@ -1,6 +1,6 @@
 # Lab 07 — Collaboration Workflows
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](07-collaboration-workflows.md) · [Course home](../README.md) · [Next module →](08-tags-releases.md)
 
@@ -20,7 +20,7 @@
 - Labs 00–06 done. Forgejo running.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -64,11 +64,15 @@
    ```bash
    git switch main && git pull
    git lg | head -5        # ONE squashed commit on main; micro-history gone
-   git fetch --prune && git branch -d feature/greeting
+   git fetch --prune       # drops origin/feature/greeting (deleted on the server)
+   git branch -d feature/greeting   # refuses: "not fully merged"
+   git branch -D feature/greeting   # delete anyway — the work is safely on main
    ```
 
+   Why does `-d` refuse? It only deletes branches whose commits are reachable from your current branch (or their upstream). The squash created one *new* commit on `main` with the same content; your three original commits were never merged, so to Git they look like unmerged work. Confirm the PR is merged on the forge, then use `-D`.
 
-[↑ Table of Contents](#table-of-contents)
+
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Track B: a two-person team on your Forgejo
 
@@ -105,14 +109,16 @@ Your private forge lets you do what GitHub solo can't: a real reviewer who isn't
 6. **As devtwo**: re-review → **Approve**. **As coursemaster**: merge — choose **Create merge commit** this time, delete the branch. Locally `git pull` and inspect: `git lg` shows the two-parent merge commit (compare with Part 1's squash!).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Branch protection (admin power)
 
-1. As `coursemaster` on Forgejo: `pr-lab` → **Settings → Branches → Add New Rule** for `main`. Enable at minimum:
-   - *Enable Push* → **disabled** (no direct pushes)
-   - *Enable Merge Whitelist* / required approvals: **1**
-   - *Block merge on rejected reviews* ✓
+1. As `coursemaster` on Forgejo: `pr-lab` → **Settings → Branches → Add new rule**, protected branch name pattern `main`. Set at minimum:
+   - **Push**: choose *Disable push* (no direct pushes to `main`, not even by admins of the repo)
+   - **Required approvals**: `1`
+   - **Block merge on rejected reviews**: ✓
+
+   Leave *Enable merge allowlist* off: that separate setting limits *who may press the merge button*, which this lab doesn't need. (Labels can vary slightly between Forgejo versions; older ones say "whitelist" instead of "allowlist".)
 
 2. Try to break the law:
 
@@ -135,7 +141,7 @@ Your private forge lets you do what GitHub solo can't: a real reviewer who isn't
 4. **Track A note:** the same settings live in GitHub repo **Settings → Branches** (or Rulesets). If you have a private GitHub repo to spare, replicate the rule and repeat step 2 there — same rejection, different forge.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Fork & pull (open-source topology, on your forge)
 
@@ -162,7 +168,7 @@ Forgejo forks work exactly like GitHub's — practice the whole dance locally.
    git push -u origin docs/usage     # authenticate as devtwo
    ```
 
-4. Open the cross-repo PR (web, as devtwo): from `devtwo/pr-lab` → New Pull Request — notice base `coursemaster/pr-lab:main` ← head `devtwo/pr-lab:docs/usage`. Create. As **coursemaster**: review, approve, **Rebase and merge** (the third button — linear, no merge commit).
+4. Open the cross-repo PR (web, as devtwo): from `devtwo/pr-lab` → New Pull Request — notice base `coursemaster/pr-lab:main` ← head `devtwo/pr-lab:docs/usage`. Create. As **coursemaster**: review, approve, then choose **Rebase then fast-forward** in the merge drop-down (the third strategy — linear, no merge commit). Note that this rebase-style landing can give the commit a new SHA on `main`; compare `git log -1 docs/usage` in `devtwo-fork` with the commit on `coursemaster/pr-lab` after the next step. If they differ, `git branch -d docs/usage` will refuse for the same reason as in Part 1.
 
 5. devtwo keeps the fork fresh:
 
@@ -175,7 +181,7 @@ Forgejo forks work exactly like GitHub's — practice the whole dance locally.
 ✅ You have now executed all three merge methods (squash, merge commit, rebase), both topologies, and both roles. Compare the three landings: `git lg` in each repo tells three different history stories.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -200,10 +206,8 @@ Forgejo forks work exactly like GitHub's — practice the whole dance locally.
 
 [← Theory](07-collaboration-workflows.md) · [Next module: Tags & Releases →](08-tags-releases.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

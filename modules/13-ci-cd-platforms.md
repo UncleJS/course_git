@@ -1,6 +1,6 @@
 # Module 13 — CI/CD with Git Platforms
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](12-hooks-automation.md) · [Course home](../README.md) · [Lab](13-ci-cd-platforms-lab.md) · [Next →](14-submodules-monorepos.md)
 
@@ -31,7 +31,7 @@ After this module you can:
 6. Know what belongs in CI versus hooks versus branch protection (the Module 12 stack, completed).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -45,7 +45,7 @@ The universal vocabulary, shared by GitHub Actions, Forgejo Actions, GitLab CI, 
 
 ```mermaid
 flowchart LR
-    E["Event<br/>push / PR / tag / cron"] --> W["Workflow<br/>(a YAML file in the repo)"]
+    E["Event<br/>push (branch or tag) / PR / cron"] --> W["Workflow<br/>(a YAML file in the repo)"]
     W --> J1["Job: test<br/>(runs on a runner)"]
     W --> J2["Job: lint<br/>(parallel by default)"]
     J1 --> S1["Steps: checkout →<br/>setup → run tests"]
@@ -56,13 +56,13 @@ flowchart LR
 ```
 
 - **Workflow** — a YAML file *committed to the repo* (`.github/workflows/` or `.forgejo/workflows/`). CI config is versioned, reviewed, and branch-specific like any code.
-- **Event** — what triggers it: `push`, `pull_request`, `tag`, schedule, manual.
+- **Event** — what triggers it: `push`, `pull_request`, `schedule`, `workflow_dispatch` (manual). There is no `tag` event: a pushed tag fires `push`, narrowed with a `tags:` filter (§5); `create` also fires when a branch or tag is created.
 - **Job** — a set of steps on one runner; jobs run in parallel unless ordered with `needs:`.
 - **Step** — a shell command (`run:`) or a reusable **action** (`uses:` — e.g. `actions/checkout`).
 - **Runner** — the machine that executes jobs. GitHub provides hosted runners invisibly; on Forgejo *you* provide them — which is this module's teachable moment.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. The workflow dialect (one YAML, two platforms)
 
@@ -77,7 +77,7 @@ on:
 
 jobs:
   test:
-    runs-on: docker                  # Forgejo: a runner LABEL. GitHub: ubuntu-latest
+    runs-on: local                   # Forgejo: a runner LABEL (this course's runner: local). GitHub: ubuntu-latest
     steps:
       - uses: actions/checkout@v4    # fetch the repo into the job workspace
       - name: Run tests
@@ -88,11 +88,11 @@ jobs:
 
   build:
     needs: test                      # serialize: only after test passes
-    runs-on: docker
+    runs-on: local
     steps:
       - uses: actions/checkout@v4
       - run: tar czf app.tar.gz src/
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
           name: app-bundle
           path: app.tar.gz
@@ -104,7 +104,7 @@ Platform deltas that actually matter:
 |--|----------------|-----------------|
 | Workflow dir | `.github/workflows/` | `.forgejo/workflows/` (falls back to `.github/workflows/`) |
 | `runs-on` | hosted images (`ubuntu-latest`) or self-hosted labels | **your runner's labels** (e.g. `docker`, `local`) |
-| Actions ecosystem | marketplace, `actions/*` | compatible; resolves actions from configurable registries (code.forgejo.org mirrors the essentials) |
+| Actions ecosystem | marketplace, `actions/*` | compatible; short names like `actions/checkout` resolve against `DEFAULT_ACTIONS_URL` (default `https://data.forgejo.org`, which mirrors the essentials) |
 | Runners | free hosted pool + optional self-hosted | self-hosted only — you run them |
 | Secrets/variables | repo/org Settings → Secrets | repo/user Settings → Actions → Secrets |
 | Enable per repo | always on | Settings → Units → enable Actions (and instance-level `FORGEJO__actions__ENABLED`, already set in this course's `.env`) |
@@ -112,7 +112,7 @@ Platform deltas that actually matter:
 Essentials of the dialect you'll use immediately: `${{ secrets.MY_TOKEN }}` for injected secrets (never commit credentials — Module 16), `${{ github.ref }}` / context variables, `if:` conditions on steps/jobs, and `actions/checkout` as step one of nearly every job (the workspace starts *empty* — CI checks out the commit being tested, detached, exactly like Module 05's inspection mode).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Runners — the machinery, demystified
 
@@ -125,15 +125,15 @@ A runner is a daemon that **polls the forge** ("any jobs for my labels?"), execu
 | Executor (label suffix) | Job runs in… | Trade-off |
 |-------------------------|--------------|-----------|
 | `docker://<image>` | a fresh container per job | clean-room isolation; needs container-in-container plumbing |
-| `host` / `shell` | the runner's own shell | simple, fast; jobs share the runner's environment |
+| `host` | the runner's own shell | simple, fast; jobs share the runner's environment |
 | `lxc` | a VM-ish container | strongest isolation; heaviest |
 
-This course registers its runner with the label **`local:host`** — jobs execute in the runner *container's* own shell. Why: the runner already lives inside a rootless Podman container in your pod, so the container layer of isolation exists *around* it; using the shell executor inside avoids nested-container complexity while staying honest about what executes where. (Production fleets typically run `docker://` executors on dedicated hosts.)
+This course registers its runner with the label **`local:host`** (label name `local`, executor `host`) — jobs execute in the runner *container's* own shell, so a job's `runs-on:` is `local`. Why: the runner already lives inside a rootless Podman container in your pod, so the container layer of isolation exists *around* it; using the host executor inside avoids nested-container complexity while staying honest about what executes where. Because jobs run on the runner image itself, the course builds its own runner image (`localhost/course-git-runner`) that adds Node.js (needed by JavaScript actions such as `actions/checkout`), `curl` and `git` to the stock Forgejo runner. (Production fleets typically run `docker://` executors on dedicated hosts.)
 
 ```mermaid
 sequenceDiagram
     participant R as "runner container<br/>(course-git-pod)"
-    participant F as "Forgejo<br/>(same pod, localhost:3000)"
+    participant F as "Forgejo<br/>(same pod, localhost:1920)"
     R->>F: register (one-time, with token)
     loop forever
         R->>F: any jobs for labels [local]?
@@ -143,22 +143,22 @@ sequenceDiagram
     end
 ```
 
-The course pod was built for this: `./scripts/install.sh --with-runner` pulls the runner image, and the `course-git-runner` Quadlet unit (disabled by default — it waits for registration) starts the daemon. The lab walks the registration.
+The course pod was built for this, but the runner is **opt-in**: only `./scripts/install.sh --with-runner` builds the runner image and installs the `course-git-runner` Quadlet unit, and the unit never starts with the pod. You start it yourself with `systemctl --user start course-git-runner`; until it is registered it just waits. The lab walks the registration.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. CI as a merge gate
 
 A green checkmark is decoration until you make it **required**. Both platforms turn workflow verdicts into merge blockers — completing Module 07's protection story and Module 12's enforcement stack:
 
 - **GitHub:** Settings → Branches (or Rulesets) → *Require status checks to pass before merging* → pick the job(s). PRs now show "Required" beside the check; the merge button stays gray until green.
-- **Forgejo:** Settings → Branches → protection rule → *Enable Status Check* → name the check (e.g. `test`). Same effect, your hardware.
+- **Forgejo:** Settings → Branches → protection rule → *Enable Status Check* → add a status-check pattern. Forgejo names each check `<workflow name> / <job> (<event>)`, e.g. `CI / test (pull_request)`, so a glob such as `CI / test*` matches it. Same effect, your hardware.
 
 With that, the full stack reads: client hooks (fast personal feedback) → server hooks (custom push law) → branch protection (workflow shape) → **required CI (slow content verdicts gating merges)**. Each layer catches what the previous can't, none replaces another.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Tag-triggered releases — the Module 08 payoff
 
@@ -172,7 +172,7 @@ on:
 
 jobs:
   release:
-    runs-on: docker
+    runs-on: local                   # GitHub: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build artifact
@@ -185,10 +185,10 @@ jobs:
         run: echo "platform-specific publish step — see the lab"
 ```
 
-Event: a tag matching `v*` arrives (Module 08: tags must be *pushed*!). The job builds *from the tagged commit*, attaches artifacts + checksums to a release, and the human's entire release ceremony collapses into: tag, push. The lab builds a working version on both platforms.
+Event: a tag matching `v*` is pushed — a `push` event narrowed by the `tags:` filter, so branch pushes don't trigger it (Module 08: tags must be *pushed*!). The job builds *from the tagged commit*, attaches artifacts + checksums to a release, and the human's entire release ceremony collapses into: tag, push. The lab builds a working version on both platforms.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. CI craft — the habits that keep pipelines likable
 
@@ -200,13 +200,13 @@ Event: a tag matching `v*` arrives (Module 08: tags must be *pushed*!). The job 
 - **Keep workflows boring.** Complex logic belongs in scripts the workflow *calls* (versionable, locally runnable); YAML should read like a table of contents.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
 - CI = machines verify every push; CD extends to packaging/deploying. Vocabulary: event → workflow (YAML in-repo) → jobs (parallel, on runners) → steps (`run:`/`uses:`).
 - One dialect, two homes: `.github/workflows/` vs `.forgejo/workflows/`; `runs-on` means hosted image (GitHub) vs runner label (Forgejo).
-- Runners poll the forge; registration binds them, labels route jobs, executors isolate them. Yours: a container in `course-git-pod`, label `local:host`.
+- Runners poll the forge; registration binds them, labels route jobs, executors isolate them. Yours: an opt-in container in `course-git-pod`, registered as `local:host`, so jobs say `runs-on: local`.
 - Required status checks make CI a merge gate — the final layer of the enforcement stack.
 - Tag-push-triggered workflows automate releases end to end; keep pipelines fast, pinned, secret-clean, and boring.
 
@@ -214,10 +214,8 @@ Event: a tag matching `v*` arrives (Module 08: tags must be *pushed*!). The job 
 
 [← Previous](12-hooks-automation.md) · [Next module: Submodules, Subtrees & Monorepos →](14-submodules-monorepos.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

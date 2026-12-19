@@ -1,6 +1,6 @@
 # Module 05 — Branching & Merging
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](04-undoing-things.md) · [Course home](../README.md) · [Lab](05-branching-merging-lab.md) · [Next →](06-remotes-synchronization.md)
 
@@ -13,9 +13,13 @@ Branching is Git's killer feature, and this module is the hinge of the whole cou
 - [Learning objectives](#learning-objectives)
 - [1. What a branch actually is](#1-what-a-branch-actually-is)
 - [2. The branching toolkit](#2-the-branching-toolkit)
+  - [Detached HEAD — not an error, a mode](#detached-head--not-an-error-a-mode)
 - [3. Merging](#3-merging)
+  - [Case 1 — fast-forward: nothing to merge, just catch up](#case-1--fast-forward-nothing-to-merge-just-catch-up)
+  - [Case 2 — three-way merge: histories truly diverged](#case-2--three-way-merge-histories-truly-diverged)
 - [4. Conflicts — Git asking a fair question](#4-conflicts--git-asking-a-fair-question)
 - [5. Branch hygiene](#5-branch-hygiene)
+  - [`git merge --squash` — a preview](#git-merge---squash--a-preview)
 - [Summary](#summary)
 
 ## Learning objectives
@@ -29,7 +33,7 @@ After this module you can:
 5. Keep a repository's branch list tidy.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -41,6 +45,8 @@ Strip away the mystique: **a branch is a file containing a 40-character commit h
 cat .git/refs/heads/main
 # 1f7c3a9e2b8d4f6a0c5e7d9b1a3f5c7e9d2b4a6f
 ```
+
+> 💡 Don't be surprised if that file is missing. Git may store refs elsewhere: `git gc` and `git clone` pack them into the single file `.git/packed-refs`, and newer repositories can use the *reftable* backend, where there are no per-branch files at all. The robust way to read a branch is to ask Git: `git rev-parse main`. The model — a name pointing at one commit — is the same either way.
 
 That's the entire data structure. "Branch `main`" means "the line of history ending at the commit this file names". Three consequences fall out immediately:
 
@@ -62,7 +68,7 @@ gitGraph
 Above: `main` points at C4, `feature` points at C3, and both lines share C1–C2. Nothing was copied — the two branches are two pointer files into one shared graph.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. The branching toolkit
 
@@ -93,7 +99,7 @@ git switch --detach v1.0        # or: git checkout a1b2c3d
 `HEAD` now points *directly at a commit* instead of at a branch. This is the right mode for **inspection**: look around, build, run tests at any historical point. The caveat: if you *commit* here, no branch moves with you, so your new commits are reachable only via the reflog. The exit is always the same — if you made nothing, `git switch main`; if you made something worth keeping, `git switch -c rescue-branch` first. Git even prints exactly this advice when you detach.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Merging
 
@@ -140,7 +146,7 @@ gitGraph
 `M^1` is C4 (the branch you were on), `M^2` is C3 (the branch you merged) — Module 03's `^N` syntax finally pays off. Changes to *different files*, or different regions of the same file, merge automatically and silently. The interesting case is when they don't:
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Conflicts — Git asking a fair question
 
@@ -167,19 +173,22 @@ Escape hatches and helpers:
 
 ```bash
 git merge --abort            # stop entirely; back to the pre-merge state
-git checkout --ours  <path>  # take our side of a file wholesale
-git checkout --theirs <path> # take their side wholesale (then git add)
+git restore --ours  <path>   # take our side of a file wholesale (then git add)
+git restore --theirs <path>  # take their side wholesale (then git add)
+                             # (older spelling: git checkout --ours/--theirs <path>)
 git diff                     # during a conflict: shows remaining conflict regions
 git log --merge -p           # just the commits, from both sides, that touch the conflicted area
 git mergetool                # open a configured 3-way visual tool
 ```
+
+> 💡 Make conflicts easier to read with `git config --global merge.conflictStyle zdiff3`. Markers then also show the **base** version (between `|||||||` and `=======`) — what the line looked like before either side changed it — which often makes each side's intent obvious.
 
 Calm beats clever: read both sides, think about *intent* (what was each author trying to do?), test before committing if the change is behavioral. And if the merge was a mistake to begin with, `--abort` costs nothing.
 
 > 💡 Conflict *prevention* is mostly social: small branches, merged often, touching focused areas. A branch that lives for six weeks across a refactor will conflict; no tool fixes that. Module 10 covers the advanced machinery (`rerere`, merge strategies) for when conflicts are unavoidable.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Branch hygiene
 
@@ -188,7 +197,7 @@ Merged branches are safe to delete — their commits are in the graph forever; o
 ```bash
 git branch --merged          # branches fully contained in HEAD → safe to delete
 git branch --no-merged       # branches with unique work — investigate before -D
-git branch -d $(git branch --merged | grep -v '^\*\|main')   # (review first!)
+git branch --merged | grep -vE '^[*+]|^\s*main$' | xargs -r git branch -d   # (review first!)
 ```
 
 A repository where `git branch` fits on one screen is a repository whose state someone actually understands. Delete on merge; the forges even offer a checkbox for it (Module 07).
@@ -203,7 +212,7 @@ git commit -m "Add feature X"
 This takes the branch's *changes* without its *history* — one clean commit, no second parent. It's one of the three PR-merge options every forge offers; the trade-offs get full treatment in Modules 07 and 09.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
@@ -217,10 +226,8 @@ This takes the branch's *changes* without its *history* — one clean commit, no
 
 [← Previous](04-undoing-things.md) · [Next module: Remotes & Synchronization →](06-remotes-synchronization.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

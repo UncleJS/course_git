@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
+# Containerfile for the course's Forgejo Actions runner (Module 13).
+#
+# The upstream runner image (Alpine) ships git but not Node.js or curl. The
+# course registers the runner with a `local:host` label, so jobs run inside
+# THIS container: `actions/checkout@v4` needs node, and the release step in
+# the Module 13 lab needs curl. bash is added so `run:` steps get the shell
+# they would get on a hosted runner.
+#
+# Built by quadlet/course-git-runner.build (and scripts/build.sh) as
+# localhost/course-git-runner:latest. The base image comes from RUNNER_IMAGE
+# in .env and is passed in as a build argument.
+
+ARG RUNNER_IMAGE=data.forgejo.org/forgejo/runner:9
+FROM ${RUNNER_IMAGE}
+
+# Label first so every intermediate layer image carries it too; that lets
+# scripts/uninstall.sh find and remove the build cache by label.
+LABEL io.unclejs.project=course-git
+
+USER root
+RUN apk add --no-cache nodejs curl git bash ca-certificates
+
+# Back to the upstream image's unprivileged user.
+USER 1000:1000
+WORKDIR /data

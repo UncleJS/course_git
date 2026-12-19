@@ -1,6 +1,6 @@
 # Lab 06 — Remotes & Synchronization
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](06-remotes-synchronization.md) · [Course home](../README.md) · [Next module →](07-collaboration-workflows.md)
 
@@ -22,7 +22,7 @@
 - Labs 00–05 done. Both platforms reachable (`./scripts/start.sh` if needed).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -51,7 +51,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Watch the cache go stale (the heart of the lab)
 
@@ -74,13 +74,16 @@ Simulate "a teammate pushed" by editing directly on each platform's web UI.
    git pull --rebase                     # integrate (a clean fast-forward here)
    ```
 
-4. **Track B (Forgejo):** repeat the cycle on the other hub — edit `README.md` via the web UI at `http://localhost:1920/coursemaster/sync-lab` (add `Edited on Forgejo.`), then locally:
+4. **Track B (Forgejo):** repeat the cycle on the other hub — but edit a *different file*: open `work.txt` in the web UI at `http://localhost:1920/coursemaster/sync-lab`, add a line `Edited on Forgejo.`, and commit to `main`. (Forgejo's `README.md` doesn't have the GitHub edit; editing it too would make both hubs change the same spot, which is a conflict — Module 05 territory, not this lab's point.) Then locally:
 
    ```bash
    git fetch forgejo
-   git log --oneline main..forgejo/main
-   git merge forgejo/main                # or: git pull --rebase forgejo main
+   git log --oneline main..forgejo/main  # the Forgejo commit you don't have
+   git log --oneline forgejo/main..main  # the GitHub commit Forgejo doesn't have
+   git merge --no-edit forgejo/main      # different files → clean merge commit
    ```
+
+   Why merge and not `git pull --rebase forgejo main`? Your local `main` now contains the GitHub web commit, which is already **published** on GitHub. Rebasing onto `forgejo/main` would replay — rewrite — that published commit with a new hash, and GitHub's `main` would no longer be an ancestor of yours. A merge keeps every published commit as it is.
 
 5. The hubs have now *diverged from each other* — and only you can reconcile them:
 
@@ -93,16 +96,18 @@ Simulate "a teammate pushed" by editing directly on each platform's web UI.
    💡 Lesson: nothing synchronizes two remotes except a repo that pushes to both.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — The rejected push (cause it, cure it)
 
-1. Create divergence: edit `work.txt` on the **GitHub web UI** (append `line from the web`) *and* locally without fetching:
+1. Create divergence: edit `README.md` on the **GitHub web UI** (append `line from the web`, commit to `main`) *and*, without fetching, commit a change to a different file locally:
 
    ```bash
    echo "line from local" >> work.txt
    git add . && git commit -m "Local change to work"
    ```
+
+   The two commits touch different files, so integrating them is conflict-free. (Had both appended to the same file, the rebase below would stop with a conflict that you resolve as in Module 05, then `git rebase --continue`.)
 
 2. Push and savor the rejection:
 
@@ -119,14 +124,14 @@ Simulate "a teammate pushed" by editing directly on each platform's web UI.
 3. The cure is integrate-then-push — never force:
 
    ```bash
-   git pull --rebase                 # your commit replayed atop theirs
+   git pull --rebase                 # your unpublished commit replayed atop theirs
    git lg | head -5                  # linear: their commit, then yours
    git push github main
    git push forgejo main             # keep the second hub in step
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Upstreams and ahead/behind fluency
 
@@ -142,7 +147,7 @@ git push github main && git push forgejo main
 (`--allow-empty` creates a commit with no changes — handy for markers and tests.)
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — The "GitHub outage" drill
 
@@ -174,7 +179,7 @@ Prove the distributed claim: lose a hub, lose nothing.
 ✅ Three repositories, all complete, any one of which can restore the others. That's Module 01's promise, demonstrated.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — Optional: one push, two hubs
 
@@ -182,7 +187,9 @@ A remote can have *two push URLs* — one `git push` then updates both platforms
 
 ```bash
 cd ~/git-course-labs/sync-lab
-git remote add all git@github.com:<your-username>/sync-lab.git
+git remote add all git@github.com:<your-username>/sync-lab.git      # fetch URL (and, for now, push URL)
+# Once a remote has explicit push URLs, its fetch URL is no longer used for pushing,
+# so add GitHub explicitly as well as Forgejo:
 git remote set-url --add --push all git@github.com:<your-username>/sync-lab.git
 git remote set-url --add --push all forgejo-local:coursemaster/sync-lab.git
 git commit --allow-empty -m "Broadcast test"
@@ -193,7 +200,7 @@ git remote show all
 💡 Neat for personal mirroring; teams usually prefer explicit pushes or forge-level mirroring (Forgejo can also *push-mirror to GitHub* — Repository Settings → Mirror Settings, if you want to explore).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -218,10 +225,8 @@ git remote show all
 
 [← Theory](06-remotes-synchronization.md) · [Next module: Collaboration Workflows →](07-collaboration-workflows.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

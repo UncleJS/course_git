@@ -1,6 +1,6 @@
 # Lab 04 — Undoing Things
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](04-undoing-things.md) · [Course home](../README.md) · [Next module →](05-branching-merging.md)
 
@@ -20,10 +20,10 @@
 
 ## Prerequisites
 
-- Labs 00–03 done. You'll reuse `~/git-course-labs/no-vcs` (the `course-notes` repo with `github` and `forgejo` remotes) from Lab 02.
+- Labs 00–03 done. This lab builds a fresh sandbox repo; it uses the `git lg` alias from Lab 03.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -42,7 +42,7 @@ git lg          # five commits; HEAD and main at commit 5
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — `restore`: the file-scoped undos
 
@@ -74,7 +74,7 @@ git lg          # five commits; HEAD and main at commit 5
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — `reset`: all three modes
 
@@ -97,7 +97,7 @@ Predict `git status` + `git lg` **before** each command.
    git add file.txt && git commit -m "Recommitted after mixed reset"
    ```
 
-3. **Hard** — discard a commit outright (we'll rescue it in Part 6):
+3. **Hard** — discard a commit outright (the reflog could still bring it back — Part 6 shows how on a fresh example):
 
    ```bash
    git lg                        # note the current tip's hash!
@@ -116,8 +116,23 @@ Predict `git status` + `git lg` **before** each command.
 
    ⚠️ That is the lesson of the module. Committed work: recoverable. Uncommitted work + `--hard`: gone.
 
+5. **Amend** — fix the commit you just made (allowed because it isn't pushed):
 
-[↑ Table of Contents](#table-of-contents)
+   ```bash
+   echo "content 4" >> file.txt
+   git add file.txt && git commit -m "Comit 4 again"      # typo in the message
+   echo "notes" > notes.txt                               # ...and a forgotten file
+   git log --oneline -1                                   # note the hash
+   git add notes.txt
+   git commit --amend -m "Commit 4 again, with notes"
+   git log --oneline -1                                   # new message, NEW hash
+   git show --stat HEAD                                   # notes.txt is part of the commit
+   ```
+
+   The old commit wasn't edited; it was replaced. That is why amend is for unpushed commits only.
+
+
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — `stash`: the pause button
 
@@ -147,7 +162,7 @@ Predict `git status` + `git lg` **before** each command.
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — `revert`: undoing *published* history (both platforms)
 
@@ -180,7 +195,7 @@ Predict `git status` + `git lg` **before** each command.
 5. **Track B:** same checks on http://localhost:1920/coursemaster/undo-lab — and notice Forgejo's commit page offers a **Revert** button on commits, creating the inverse via the web UI. Forges expose the same primitive.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 6 — The reflog rescue (finale)
 
@@ -217,7 +232,7 @@ Stage a disaster and walk out of it.
 ✅ You have now personally survived the scariest-looking Git situation there is. It took three commands.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 7 — `clean` (carefully)
 
@@ -230,7 +245,7 @@ git clean -fd        # delete them
 ⚠️ Never run `clean -f` without `-n` first; never add `-x` casually (it deletes ignored files — including `.env`).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -238,27 +253,25 @@ git clean -fd        # delete them
 
 1. `restore --staged` vs `reset --soft HEAD~1` — both "unstage" in some sense. What's the actual difference?
 2. Your last three commits are unpushed and embarrassing; you want their *changes* back as one tidy commit. Exact command sequence?
-3. Why was revert the only correct choice in Part 5, and what would have happened had you used `reset --hard` + pushed?
+3. Why was revert the only correct choice in Part 5, and what would have happened had you used `reset --hard` and then tried to push?
 4. In Part 6, where did the "lost" commit live between the `reset --hard` and the rescue?
-5. Which two commands in this lab permanently destroyed data, and what did they have in common?
+5. Which commands in this lab permanently destroyed data, and what did they have in common?
 
 <details>
 <summary>Answers</summary>
 
 1. `restore --staged <file>` copies HEAD's version into the index for a file — no commits change. `reset --soft HEAD~1` moves the *branch* back one commit, leaving that commit's changes staged.
 2. `git reset --soft HEAD~3` then `git commit -m "..."` (`--mixed` also works, with re-staging).
-3. The bad commit was on both remotes; others could have fetched it. A reset+force-push would rewrite shared history and orphan their work; revert moves history forward instead.
+3. The bad commit was on both remotes; others could have fetched it. After a `reset --hard`, a plain `git push` is **rejected** as a non-fast-forward (the remote has a commit your branch no longer contains). Only a force-push would get through, and that rewrites shared history and orphans the work of anyone who fetched it. Revert moves history forward instead, so the normal push succeeds.
 4. In the object database, referenced only by the reflog — unreachable from any branch but fully intact.
-5. `git restore file.txt` over unstaged edits, `git reset --hard` over uncommitted edits (and `git clean -fd`). Common thread: they destroyed work that had **never been committed** — Git can only protect what it has recorded.
+5. Three: `git restore file.txt` over unstaged edits, `git reset --hard` over uncommitted edits, and `git clean -fd` on untracked files. Common thread: they destroyed work that had **never been committed** — Git can only protect what it has recorded.
 
 </details>
 
 [← Theory](04-undoing-things.md) · [Next module: Branching & Merging →](05-branching-merging.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

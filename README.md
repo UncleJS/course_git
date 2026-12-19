@@ -1,6 +1,6 @@
 # Version Control with Git — Beginner to Advanced
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 A complete, self-contained course that takes you from "what is version control?" to confidently rebasing, bisecting, signing, and reading Git's object database by hand. Every module pairs **extensive written theory** with a **hands-on lab**, and every lab runs on **two platforms in parallel**: **GitHub** (the world's largest Git host) and **Forgejo** (a lightweight, self-hosted Git forge running locally in a rootless Podman container). By the end you will not only know Git — you will understand *why* it behaves the way it does, and you will have operated both a cloud and a self-hosted collaboration platform.
 
@@ -12,8 +12,11 @@ A complete, self-contained course that takes you from "what is version control?"
 - [How the course works](#how-the-course-works)
 - [Module map](#module-map)
 - [The lab environment](#the-lab-environment)
+  - [Quickstart](#quickstart)
+  - [Prerequisites](#prerequisites)
 - [Conventions used throughout](#conventions-used-throughout)
 - [Suggested pace](#suggested-pace)
+- [License](#license)
 
 ## Who this course is for
 
@@ -24,7 +27,7 @@ A complete, self-contained course that takes you from "what is version control?"
 The course is **Git-focused**. Module 01 covers the broader history of version control (RCS, CVS, Subversion, the distributed revolution) so you understand the landscape, but every hands-on exercise uses Git.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## How the course works
 
@@ -42,7 +45,7 @@ A complete command reference for everything taught in the course is in [`CHEATSH
 > **Lab working area:** labs create practice repositories under `~/git-course-labs/` on your machine — *not* inside this course folder — so your exercise repos never tangle with the course material itself.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Module map
 
@@ -68,7 +71,7 @@ A complete command reference for everything taught in the course is in [`CHEATSH
 | 17 | Git Internals + Capstone | [theory](modules/17-git-internals-capstone.md) | [lab](modules/17-git-internals-capstone-lab.md) | Advanced |
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## The lab environment
 
@@ -93,37 +96,44 @@ flowchart LR
     R -->|"polls for jobs"| F
 ```
 
-**Port allocation:** this project owns host ports **1920–1929**. Forgejo's web UI is `http://localhost:1920`, its SSH endpoint is `localhost:1921`. The remaining ports are reserved for future course services.
+**Port allocation:** this project owns host ports **1920–1929**, published on `127.0.0.1` only (reachable from your machine, not from your network). Forgejo's web UI is `http://localhost:1920`, its SSH endpoint is `localhost:1921`. The remaining ports are reserved for future course services. To change a port, edit `.env` (created by `install.sh` from `.env.example`) and run `./scripts/rebuild.sh`.
 
 ### Quickstart
 
 ```bash
-# 1. Install the Quadlet units, create volumes, pull images
+# 1. Clone the course and change into it (the "course root"; all scripts run from here)
+git clone https://github.com/UncleJS/course_git.git ~/course_git
+cd ~/course_git
+
+# 2. Install the Quadlet units, create volumes, pull images
+#    (add --with-runner to also install the Actions runner, needed from Module 13)
 ./scripts/install.sh
 
-# 2. Start the pod and wait for Forgejo to come up
+# 3. Start the pod and wait for Forgejo to come up
 ./scripts/start.sh
 
-# 3. Open the forge
+# 4. Open the forge
 xdg-open http://localhost:1920
 ```
 
-Full lifecycle management (build, rebuild, stop, restart, full teardown) is covered in detail in [`scripts/README.md`](scripts/README.md). Module 00 walks you through setup step by step, including creating your Forgejo admin account and wiring up SSH keys for both platforms.
+To remove the lab again, run `./scripts/uninstall.sh`: it removes the containers, pod and images but keeps your data volumes and the Quadlet unit files. Add `--purge` to delete the volumes (all forge data) and `--remove-quadlets` to delete the unit files too.
+
+Full lifecycle management (build, rebuild, stop, restart, uninstall) is covered in detail in [`scripts/README.md`](scripts/README.md). Module 00 walks you through setup step by step, including creating your Forgejo admin account and wiring up SSH keys for both platforms.
 
 ### Prerequisites
 
 | Requirement | Why | Check with |
 |-------------|-----|------------|
 | `git` ≥ 2.40 | Everything | `git --version` |
-| `podman` ≥ 4.4 (rootless) | Runs the Forgejo forge via Quadlet | `podman --version` |
-| systemd user session | Manages the pod as user services | `systemctl --user is-system-running` |
+| `podman` ≥ 5.0 (rootless) | Runs the Forgejo forge via Quadlet | `podman --version` |
+| systemd user session | Manages the pod as user services | `systemctl --user show-environment` |
 | A GitHub account | Track A of every lab | [github.com/signup](https://github.com/signup) |
-| A POSIX shell + text editor | Labs are command-line driven | — |
+| Linux with a bash shell, GNU tools + a text editor | Labs are command-line driven and use GNU syntax (e.g. `sed -i`) | — |
 
 No other runtimes are required on the host. Everything server-side runs inside containers.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Conventions used throughout
 
@@ -135,7 +145,7 @@ No other runtimes are required on the host. Everything server-side runs inside c
 - Each theory module ends with a **Summary** and links to the matching lab; each lab ends with **Check your understanding** questions (answers at the bottom, no peeking).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Suggested pace
 
@@ -147,10 +157,16 @@ No other runtimes are required on the host. Everything server-side runs inside c
 
 Start with [Module 00 — Course Setup](modules/00-course-setup.md).
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
+
+## License
+
+Copyright (C) 2026 UncleJS. This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+The full license text is in [LICENSE](LICENSE).
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

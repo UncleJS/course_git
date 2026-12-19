@@ -1,6 +1,6 @@
 # Module 06 — Remotes & Synchronization
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Previous](05-branching-merging.md) · [Course home](../README.md) · [Lab](06-remotes-synchronization-lab.md) · [Next →](07-collaboration-workflows.md)
 
@@ -14,6 +14,9 @@ Until now your repositories have lived alone. This module connects them to the w
 - [1. Remotes: bookmarks to other repositories](#1-remotes-bookmarks-to-other-repositories)
 - [2. Remote-tracking branches — your local map of elsewhere](#2-remote-tracking-branches--your-local-map-of-elsewhere)
 - [3. Fetch, pull, push — the three verbs](#3-fetch-pull-push--the-three-verbs)
+  - [`git fetch` — download, change nothing of yours](#git-fetch--download-change-nothing-of-yours)
+  - [`git pull` — fetch + integrate, in one step](#git-pull--fetch--integrate-in-one-step)
+  - [`git push` — publish your commits](#git-push--publish-your-commits)
 - [4. Upstreams — the pairing that makes bare `git push` work](#4-upstreams--the-pairing-that-makes-bare-git-push-work)
 - [5. Transport protocols, one more time](#5-transport-protocols-one-more-time)
 - [6. The course's standard two-remote layout](#6-the-courses-standard-two-remote-layout)
@@ -30,7 +33,7 @@ After this module you can:
 5. Operate one repo against multiple remotes — the course's two-platform setup.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -57,7 +60,7 @@ git clone forgejo-local:coursemaster/project.git p2  # any URL, any directory na
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 2. Remote-tracking branches — your local map of elsewhere
 
@@ -82,7 +85,7 @@ git log --oneline origin/main..main   # what I have that they don't (≈ what pu
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 3. Fetch, pull, push — the three verbs
 
@@ -93,7 +96,7 @@ sequenceDiagram
     L->>R: git fetch
     R-->>L: new commits + ref positions
     Note over L: origin/main updated.<br/>Your main untouched.
-    L->>L: git merge origin/main (this is the 2nd half of pull)
+    L->>L: git merge / git rebase origin/main (the 2nd half of pull)
     L->>R: git push
     Note over R: remote main updated (ff only,<br/>unless forced)
 ```
@@ -109,12 +112,27 @@ Fetch is **always safe**. It downloads new commits into your object database and
 
 ### `git pull` — fetch + integrate, in one step
 
-`git pull` is exactly `git fetch` followed by integrating `origin/<branch>` into your current branch. The integration method is the famous fork in the road:
+`git pull` is exactly `git fetch` followed by integrating `origin/<branch>` into your current branch. If only the remote moved, that is a simple fast-forward. If **both** sides have new commits (the branches have *diverged*), there is a fork in the road, and modern Git (2.33.1 and later) makes you choose a direction. With nothing configured, a pull on diverged branches stops with:
 
-- **`git pull`** (merge mode, the default): if you both have new commits, it creates a merge commit "Merge branch 'main' of …". Honest, but litters history with sync-noise merges.
-- **`git pull --rebase`**: replays *your* unpushed commits on top of the fetched ones — linear history, no noise merge. This is the polite default for everyday work on shared branches. (Rebase mechanics in depth: Module 09. Short version: rewriting your own *unpushed* commits is always fine.)
+```
+hint: You have divergent branches and need to specify how to reconcile them.
+hint: You can do so by running one of the following commands sometime before
+hint: your next pull:
+hint:
+hint:   git config pull.rebase false  # merge
+hint:   git config pull.rebase true   # rebase
+hint:   git config pull.ff only       # fast-forward only
+...
+fatal: Need to specify how to reconcile divergent branches.
+```
 
-Set your preference once and stop thinking about it:
+The three choices:
+
+- **Merge** (`pull.rebase false`, or `git pull --no-rebase` once): creates a merge commit "Merge branch 'main' of …". Honest, but litters history with sync-noise merges.
+- **Rebase** (`pull.rebase true`, or `git pull --rebase` once): replays *your* unpushed commits on top of the fetched ones — linear history, no noise merge. This is the polite choice for everyday work on shared branches. (Rebase mechanics in depth: Module 09. Short version: rewriting your own *unpushed* commits is always fine.)
+- **Fast-forward only** (`pull.ff only`, or `git pull --ff-only` once): refuses whenever the branches have diverged, so you integrate by hand. Strict and predictable.
+
+Set your preference once and stop thinking about it. You already did this in Module 00:
 
 ```bash
 git config --global pull.rebase true     # this course's recommendation
@@ -144,10 +162,10 @@ git pull --rebase      # (or fetch + merge) — now your work sits atop theirs
 git push               # fast-forward again, accepted
 ```
 
-⚠️ `git push --force` overwrites the remote unconditionally — it can erase others' commits. The only force you should ever type is `--force-with-lease` (refuses if the remote moved since you fetched), and only on branches that are yours alone — full etiquette in Module 09.
+⚠️ `git push --force` overwrites the remote unconditionally — it can erase others' commits. The only force you should ever type is `--force-with-lease` (refuses if the remote moved since you fetched), and only on branches that are yours alone — full etiquette in Module 09. Add `--force-if-includes` (`git push --force-with-lease --force-if-includes`) to close the lease's loophole: a background `git fetch` (from an IDE, say) updates your tracking ref, so a plain lease would pass even though you never looked at the new commits. `--force-if-includes` also checks that those commits are part of your local branch history.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 4. Upstreams — the pairing that makes bare `git push` work
 
@@ -164,7 +182,7 @@ With the upstream set, `git status` gains the famous lines — *"Your branch is 
 A branch can have only **one** upstream — relevant for this course, where every lab repo has two remotes. Convention for the course: upstream points at `github`, and pushes to `forgejo` name the remote explicitly (`git push forgejo main`). Mild friction, valuable lesson: *push is always per-remote; nothing synchronizes hubs except you* (or a mirror — see the lab).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 5. Transport protocols, one more time
 
@@ -174,10 +192,10 @@ A branch can have only **one** upstream — relevant for this course, where ever
 | Auth | keypair (Module 00) | token (GitHub: PAT; Forgejo: access token) |
 | Course usage | **default for pushing** | read-only clones, CI |
 
-One subtlety worth knowing: a remote can have distinct fetch and push URLs (`git remote set-url --push`), which enables exotic setups like "fetch from upstream, push to my fork" (Module 07) or "one push updates two hubs" (the lab tries it).
+One subtlety worth knowing: a remote can have distinct fetch and push URLs. `git remote set-url --push <remote> <url>` replaces the push URL, which enables setups like "fetch from upstream, push to my fork" (Module 07). `git remote set-url --add --push <remote> <url>` *adds* a push URL; once a remote has explicit push URLs, the fetch URL is no longer used for pushing, so list every target (including the original one) to get "one push updates two hubs" (the lab tries it).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## 6. The course's standard two-remote layout
 
@@ -197,24 +215,22 @@ flowchart LR
 The deeper point, stated once more because the lab will make you *feel* it: your local repo, GitHub's copy, and Forgejo's copy are **three equal repositories**. "GitHub is down" is an inconvenience, not an outage, when your project's history exists in three places and any of them can re-seed the others.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Summary
 
 - A remote = a named URL; `origin` is a convention, not a privilege. This course uses `github` and `forgejo`.
 - `origin/main` is your local cached pointer to the remote's `main` as of last contact — read-only, moved by fetch/pull/push.
-- **Fetch** is always safe (download + update cache); **pull** = fetch + merge (default) or fetch + rebase (`pull.rebase true` — recommended); **push** publishes, fast-forward only.
-- Rejected push → integrate first (`pull --rebase`), push again. Force only `--force-with-lease`, only on private branches.
+- **Fetch** is always safe (download + update cache); **pull** = fetch + integrate. On diverged branches modern Git refuses until you choose merge (`pull.rebase false`), rebase (`pull.rebase true` — the course's recommendation) or fast-forward only (`pull.ff only`); **push** publishes, fast-forward only.
+- Rejected push → integrate first (`pull --rebase`), push again. Force only `--force-with-lease` (plus `--force-if-includes`), only on private branches.
 - `-u` sets the one upstream per branch; other remotes are addressed explicitly.
 
 **Next:** the [Module 06 lab](06-remotes-synchronization-lab.md) — divergence, rejection, and recovery, staged deliberately across both platforms. Then Module 07 turns remotes into *collaboration*.
 
 [← Previous](05-branching-merging.md) · [Next module: Collaboration Workflows →](07-collaboration-workflows.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

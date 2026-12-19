@@ -1,6 +1,6 @@
 # Lab 16 — Signing & Security
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](16-signing-security.md) · [Course home](../README.md) · [Next module →](17-git-internals-capstone.md)
 
@@ -21,7 +21,7 @@
 - Labs 00–15 done. Git ≥ 2.34 (`git --version`).
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -45,7 +45,7 @@ git log -1 --format="%an"        # still Linus — commits are immutable; only N
 ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — Turn on SSH signing
 
@@ -77,11 +77,22 @@ git log -1 --format="%an"        # still Linus — commits are immutable; only N
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — Verified badges on both platforms
 
-1. Create `signing-lab` (empty) on both platforms and push:
+⚠️ **The forged commit is intentional.** Pushing this repo publishes Part 1's commit, which claims to be by Linus Torvalds. On GitHub, his real profile may even appear as its author, which is exactly the point of Part 1. Create the GitHub repo as **private** so the fake commit isn't public, and delete the repo when you finish the module.
+
+Before you look for badges, check that your commit email is one each forge has verified: a forge shows **Verified** only when the key *and* the committer email belong to the same account (theory §3).
+
+```bash
+git log -1 --format='%ce'      # the committer email of your signed commit
+```
+
+- **GitHub:** that address must appear under Settings → Emails as verified.
+- **Forgejo:** it must be your account's email (the one you registered with in Lab 00, e.g. `coursemaster@local.test`), or an address you added and activated under Settings → Account. If it isn't, set `git config user.email` in this repo to the registration address, make a new signed commit (`git commit --allow-empty -S -m "chore: signed with forge email"`), and add a matching line to `~/.config/git/allowed_signers`.
+
+1. Create `signing-lab` (empty, **private** on GitHub) on both platforms and push:
 
    ```bash
    git remote add github  git@github.com:<your-username>/signing-lab.git
@@ -89,7 +100,7 @@ git log -1 --format="%an"        # still Linus — commits are immutable; only N
    git push -u github main && git push forgejo main
    ```
 
-2. **Track A (GitHub):** Settings → SSH and GPG keys → **New SSH key** → Key type: **Signing Key** → paste the *same* public key you use for auth. Reload the repo's commit list: your signed commit shows **Verified**. (The forged Part 1 commit shows nothing — or worse; honesty in badges.)
+2. **Track A (GitHub):** Settings → SSH and GPG keys → **New SSH key** → Key type: **Signing Key** → paste the *same* public key you use for auth. Reload the repo's commit list: your signed commit shows **Verified**. (The forged Part 1 commit shows no badge, yet carries Linus's name; honesty in badges.) No badge on your own commit? The committer email is almost always the cause: see the check at the top of this part.
 
 3. **Track B (Forgejo):** Settings → SSH / GPG Keys → your key → **Verify**. Forgejo displays a token and the exact command shape; it looks like:
 
@@ -97,9 +108,9 @@ git log -1 --format="%an"        # still Linus — commits are immutable; only N
    echo -n '<TOKEN-FROM-UI>' | ssh-keygen -Y sign -n gitea -f ~/.ssh/id_ed25519
    ```
 
-   Paste the resulting signature block into the UI. Commit list now shows the green **checkmark** on signed commits.
+   Paste the resulting signature block into the UI. Commit list now shows the green **checkmark** on signed commits whose committer email belongs to your Forgejo account.
 
-4. Make signatures *law*: Forgejo → repo **Settings → Branches → rule for `main`** → require signed commits. Then test the law:
+4. Make signatures *law*: Forgejo → repo **Settings → Branches → rule for `main`** → set *Push* to **Enable push** (a new rule may default to *Disable push*, which would reject pushes for the wrong reason) and tick **Require signed commits**. Then test the law; the push must be rejected only because the commit is unsigned:
 
    ```bash
    git -c commit.gpgsign=false commit --allow-empty -m "chore: unsigned interloper"
@@ -110,7 +121,7 @@ git log -1 --format="%an"        # still Linus — commits are immutable; only N
    **Track A:** the same rule lives in GitHub Rulesets (*Require signed commits*) — enable it on a repo of yours if you have one to spare and repeat.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — A signed release
 
@@ -125,7 +136,7 @@ git push forgejo main --follow-tags
 On both platforms, open the tag/release: signature details displayed. A consumer (or CI step — Module 13) can now `git verify-tag v1.0.0` before building. That's a supply chain getting honest.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 5 — The leak drill (full protocol)
 
@@ -136,19 +147,21 @@ Stage a realistic incident: a token lands in history *and gets pushed*.
    ```bash
    cat > deploy.sh <<'EOF'
    #!/usr/bin/env bash
-   API_TOKEN="ghp_FAKE_c0ursetoken1234567890abcdef"
+   API_TOKEN="cgt_FAKEc0ursetoken1234567890abcdef"
    curl -H "Authorization: token $API_TOKEN" https://api.example.com/deploy
    EOF
    git add . && git commit -m "feat: deploy script"
-   git push github main && git push forgejo main      # …and now it's public. Clock is ticking.
+   git push github main && git push forgejo main      # …and now it's published. Clock is ticking.
    ```
+
+   💡 The token uses a made-up `cgt_` ("course git token") prefix on purpose. A string shaped like a real GitHub token (`ghp_…`) can trip GitHub's **push protection**, which would block this push before the drill starts. Real leaks use real formats; the protocol is the same.
 
 2. **Step 1 — ROTATE.** Simulated here, but say it out loud and write it down: *the token is revoked; a new one is issued and stored in the CI secret store (Lab 13), never in code.* Only now do you touch Git.
 
 3. **Step 2 — assess exposure:**
 
    ```bash
-   git log -S "ghp_FAKE" --all --oneline     # one commit; both remotes have it; no forks (your forge: check!)
+   git log -S "cgt_FAKE" --all --oneline     # one commit; both remotes have it; no forks (your forge: check!)
    ```
 
 4. **Step 3 — fix forward AND clean.** First the correct code:
@@ -168,8 +181,16 @@ Stage a realistic incident: a token lands in history *and gets pushed*.
    git rebase -i HEAD~2      # mark the "feat: deploy script" commit: edit
    # at the stop: rewrite deploy.sh to the env-var version, then:
    git add deploy.sh && git commit --amend --no-edit
-   git rebase --continue
-   git log -S "ghp_FAKE" --all --oneline      # empty locally ✓
+   git rebase --continue     # stops: "The previous cherry-pick is now empty"
+   git rebase --skip         # drop the now-empty "fix:" commit
+   ```
+
+   Why the stop? The amended "feat: deploy script" commit already contains the env-var version, so replaying "fix: read deploy token from environment" changes nothing: the commit *became empty*. An interactive rebase stops on such a commit and asks; `git rebase --skip` drops it, which is what you want, because its change now lives in the amended commit. (A non-interactive rebase drops it silently.) If you'd rather keep a record, `git commit --allow-empty` keeps it as an empty commit.
+
+   Don't verify with `git log -S … --all` yet: `--all` also searches the remote-tracking refs (`github/main`, `forgejo/main`), which still point at the leaked commit until you force-push. Check only your own branches and tags:
+
+   ```bash
+   git log -S "cgt_FAKE" --branches --tags --oneline   # empty locally ✓
    ```
 
    (At real scale / older leaks: `git filter-repo --replace-text` in a container. Same checklist either way.)
@@ -177,32 +198,36 @@ Stage a realistic incident: a token lands in history *and gets pushed*.
 5. **Step 4 — force-publish and verify eradication:**
 
    ```bash
-   git push --force-with-lease github main      # if a protected branch blocks this: that's Module 07 working — lift the rule briefly, as admin, with intent
+   Part 3 protected `main` on Forgejo, and a protected branch rejects force-pushes. That's Module 07 working: lift the rule briefly, as admin, with intent (Settings → Branches → rule for `main`), run the pushes, then restore it.
+
+   ```bash
+   git push --force-with-lease github main
    git push --force-with-lease forgejo main
+   git log -S "cgt_FAKE" --all --oneline         # empty now: the remote-tracking refs moved too ✓
    ```
 
-   Verify on both platforms: search the repo for `ghp_FAKE` in the UI; check the commit list; remember forge caches (old PR diffs) — on your Forgejo, as admin, you control those too.
+   Verify on both platforms: search the repo for `cgt_FAKE` in the UI; check the commit list; remember forge caches (old PR diffs) — on your Forgejo, as admin, you control those too.
 
 6. **Step 5 — post-mortem the system.** Install the tripwire so this class of accident dies:
 
    ```bash
    cat > .git/hooks/pre-commit <<'EOF'
    #!/usr/bin/env bash
-   if git diff --cached | grep -qE 'ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}'; then
+   if git diff --cached | grep -qE '(ghp|cgt)_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}'; then
        echo "✗ possible credential in staged changes — use env vars / CI secrets" >&2
        exit 1
    fi
    EOF
    chmod +x .git/hooks/pre-commit
-   echo 'API_TOKEN="ghp_FAKE_tripwiretest12345678901234"' > oops.sh
+   echo 'API_TOKEN="cgt_FAKEtripwiretest12345678901234"' > oops.sh
    git add oops.sh && git commit -m "test"     # ✗ blocked — tripwire works
-   rm oops.sh && git restore --staged oops.sh 2>/dev/null || true
+   git restore --staged oops.sh && rm oops.sh
    ```
 
    💡 GitHub adds a platform layer: **Settings → Code security → Push protection** blocks recognizable live tokens server-side. Forgejo policy lives in your hands — Module 12's `pre-receive` could host the same regex as instance law.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -227,10 +252,8 @@ Stage a realistic incident: a token lands in history *and gets pushed*.
 
 [← Theory](16-signing-security.md) · [Next module: Git Internals + Capstone →](17-git-internals-capstone.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

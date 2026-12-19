@@ -1,6 +1,6 @@
 # Lab 14 — Submodules, Subtrees & Monorepos
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE) ![Git](https://img.shields.io/badge/Git-%E2%89%A52.40-F05032?logo=git&logoColor=white) ![GitHub](https://img.shields.io/badge/Track%20A-GitHub-181717?logo=github&logoColor=white) ![Forgejo](https://img.shields.io/badge/Track%20B-Forgejo%2013-FB923C?logo=forgejo&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-rootless-892CA0?logo=podman&logoColor=white) ![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)
 
 [← Theory](14-submodules-monorepos.md) · [Course home](../README.md) · [Next module →](15-large-files-maintenance.md)
 
@@ -18,9 +18,10 @@
 ## Prerequisites
 
 - Labs 00–13 done. The `hellogitworld` mirror from Lab 01 (for Part 4).
+- `git subtree` available (Part 3): check with `git subtree -h`. On Fedora/RHEL it is a separate package (`git-subtree`); Debian/Ubuntu ship it with `git`.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -58,7 +59,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 2 — The submodule lifecycle
 
@@ -79,8 +80,10 @@
 
    ```bash
    git submodule status                       # " <hash> vendor/libgreet (v1.0.0)"
-   cd vendor/libgreet && git status           # DETACHED HEAD at the pinned commit — by design
+   cd vendor/libgreet && git status           # "On branch main" — `add` made an ordinary clone
    cd ../..
+   git submodule update                       # check out exactly the pinned commit
+   git -C vendor/libgreet status              # "HEAD detached at …" — the pin model, by design
    git ls-tree HEAD vendor                    # mode 160000 "commit" — the gitlink entry
    ```
 
@@ -121,7 +124,7 @@
 
    ```bash
    cd vendor/libgreet
-   git switch -c hotfix main 2>/dev/null || git switch -c hotfix
+   git switch -c hotfix          # from the current HEAD (v2.0.0); NOT `… hotfix main`: local main is still v1, which would silently downgrade the pin
    echo '# hotfix note' >> greet.sh
    git add . && git commit -m "Inner hotfix"
    cd ../..
@@ -129,15 +132,18 @@
    git push github main      # superproject pushed; inner commit exists ONLY on your disk
    ```
 
-   Simulate the teammate:
+   Simulate a teammate who clones from GitHub (where you just pushed the new pin). The submodule URL sends them to libgreet on your Forgejo, which has never seen the hotfix commit:
 
    ```bash
    cd ~/git-course-labs
-   git clone --recurse-submodules forgejo-local:coursemaster/superapp.git teammate-view 2>&1 | tail -3 || true
-   git clone git@github.com:<your-username>/superapp.git teammate-gh 2>/dev/null
-   cd teammate-gh && git submodule update --init 2>&1 | tail -2   # "fatal: remote error… not our ref" — the pin points at a ghost
-   cd .. && rm -rf teammate-gh teammate-view
+   git clone git@github.com:<your-username>/superapp.git teammate-view
+   cd teammate-view && git submodule update --init 2>&1 | tail -2
+   # fatal: remote error: upload-pack: not our ref <hash>
+   # fatal: Fetched in submodule path 'vendor/libgreet', but it did not contain <hash>. ...
+   cd .. && rm -rf teammate-view
    ```
+
+   The superproject is fine; the pin points at a ghost.
 
    Repair properly:
 
@@ -150,7 +156,7 @@
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 3 — The same composition, subtree-style
 
@@ -175,18 +181,24 @@
    rm -rf subtree-clone
    ```
 
-3. Take an upstream update:
+3. Take an upstream update. First give libgreet something new to take:
 
    ```bash
-   cd superapp-subtree
+   cd ~/git-course-labs/libgreet
+   echo 'farewell() { echo "Goodbye, $1!"; }' >> greet.sh
+   git commit -am "libgreet: add farewell" && git push
+
+   cd ~/git-course-labs/superapp-subtree
    git subtree pull --prefix vendor/libgreet forgejo-local:coursemaster/libgreet.git main --squash
    git log --oneline | head -3
+   grep farewell vendor/libgreet/greet.sh   # the update arrived as ordinary files
+   git push
    ```
 
    Compare mentally with Part 2 step 4: maintainer-side this is heavier (merge-ish), consumer-side it's invisible. That's the trade.
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ## Part 4 — Big-repo survival drills
 
@@ -221,7 +233,7 @@ Use the `hellogitworld` mirror (any repo works; sizes here are tiny, so focus on
    ```
 
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -246,10 +258,8 @@ Use the `hellogitworld` mirror (any repo works; sizes here are tiny, so focus on
 
 [← Theory](14-submodules-monorepos.md) · [Next module: Large Files & Maintenance →](15-large-files-maintenance.md)
 
-[↑ Table of Contents](#table-of-contents)
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](../LICENSE.md)
-
-*Version Control with Git — Beginner to Advanced* · © 2026 · Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — see [LICENSE.md](../LICENSE.md). You may share and adapt this material for non-commercial use, with attribution, under the same license.
+© 2026 UncleJS — Licensed under [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.txt)

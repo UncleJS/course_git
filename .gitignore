@@ -8,10 +8,9 @@
 
 # ---- Credential-bearing files ------------------------------------------------
 # config files with users/passwords/tokens/keys must never be committed
+# (*credential* also covers *credentials*, *secret* covers *secrets*.)
 *credential*
-*credentials*
 *secret*
-*secrets*
 *.pem
 *.key
 *.p12
@@ -27,6 +26,11 @@ id_ed25519*
 auth.json
 htpasswd
 *password*
+# ...but these broad globs must never hide course docs or lesson files that
+# merely mention the words (e.g. modules/16-signing-secrets.md).
+!*credential*.md
+!*secret*.md
+!*password*.md
 
 # ---- Editor / OS noise ---------------------------------------------------------
 .DS_Store
@@ -34,6 +38,12 @@ htpasswd
 *~
 .idea/
 .vscode/
+
+# ---- Temporary Quadlet validation dirs (scripts/common.sh) ---------------------
+.quadlet-dryrun.*/
+
+# ---- Repo-local lab state (scripts/common.sh): pulled-image records, linger marker
+.state/
 
 # ---- Lab scratch material accidentally created inside the course folder --------
 git-course-labs/

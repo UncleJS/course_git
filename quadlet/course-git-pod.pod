@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 UncleJS
+#
 # course-git-pod.pod — the pod every course container runs inside.
 #
 # This file is a TEMPLATE. scripts/install.sh substitutes the @TOKENS@ from
@@ -5,19 +8,25 @@
 # ~/.config/containers/systemd/. Do not install this file verbatim.
 #
 # Port allocation for this project: 1920-1929.
-#   @FORGEJO_HTTP_PORT@ -> Forgejo HTTP (container :3000)
+#   @FORGEJO_HTTP_PORT@ -> Forgejo HTTP (container :@FORGEJO_HTTP_PORT@ — same
+#                          port inside and outside, so ROOT_URL works for both
+#                          your browser and CI jobs running inside the pod)
 #   @FORGEJO_SSH_PORT@  -> Forgejo SSH  (container :22)
+# Both are bound to 127.0.0.1 only: reachable from this machine, not from
+# your network.
 
 [Unit]
 Description=Course Git lab pod (Forgejo + optional Actions runner)
-# Starting the pod pulls the forge up with it. The runner is opt-in
-# (Module 13): systemctl --user start course-git-runner
-Wants=course-git-forgejo.service
+# Starting the pod pulls the forge up with it: Quadlet adds Wants= for
+# every container that uses Pod=course-git-pod.pod. The runner joins the pod
+# differently on purpose so it stays opt-in (Module 13):
+#   systemctl --user start course-git-runner
 
 [Pod]
 PodName=course-git-pod
-PublishPort=@FORGEJO_HTTP_PORT@:3000
-PublishPort=@FORGEJO_SSH_PORT@:22
+Label=io.unclejs.project=course-git
+PublishPort=127.0.0.1:@FORGEJO_HTTP_PORT@:@FORGEJO_HTTP_PORT@
+PublishPort=127.0.0.1:@FORGEJO_SSH_PORT@:22
 
 [Install]
 WantedBy=default.target
